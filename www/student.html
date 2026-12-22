@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#090B18">
+<title>Student panel</title>
+<style>
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:#090B18;color:#F5F5FF;font:15px/1.5 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif}
+#login{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:radial-gradient(900px 420px at 80% -10%,rgba(118,87,246,.25),transparent 60%)}
+.box{width:100%;max-width:360px;background:#15172B;border:1px solid #282A45;border-radius:22px;padding:24px;text-align:center}
+.ic{width:64px;height:64px;border-radius:18px;margin:0 auto 14px;display:grid;place-items:center;font-weight:900;font-size:26px;background:linear-gradient(135deg,#1b1163,#7657F6 60%,#b061f7)}
+h1{margin:0 0 4px;font-size:21px}p{color:#9295B0;margin:0 0 16px;font-size:14px}
+input{width:100%;padding:14px;border-radius:14px;border:1px solid #282A45;background:#090B18;color:#F5F5FF;font:inherit;font-size:22px;letter-spacing:.3em;text-align:center}
+button{width:100%;margin-top:12px;padding:13px;border:0;border-radius:14px;background:#7657F6;color:#fff;font:inherit;font-weight:600;cursor:pointer}button:disabled{opacity:.6}
+#msg{min-height:22px;margin-top:12px;color:#FF647C;font-size:14px}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#090B18}
+</style>
+</head>
+<body>
+<div id="login"><div class="box"><div class="ic">Aa</div><h1>My Classes</h1><p>Enter your PIN to open your personal panel.</p>
+<input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="••••••" aria-label="PIN"><button id="go">Open my panel</button><div id="msg" role="alert"></div></div></div>
+<div style="position:fixed;top:0;left:0;right:0;z-index:2;background:#15172B;padding:6px;font-size:12px"><a href="index.html" style="color:white">‹ Roles</a> · <a href="#" onclick="openPanel();return false" style="color:#bbbaff">Refresh</a> · <span id="status"></span></div>
+<iframe style="top:36px;height:calc(100% - 36px)" id="fr" sandbox="allow-scripts" hidden title="Your panel"></iframe>
+<script>
+const q=new URLSearchParams(location.hash.slice(1)),P=q.get('p'),K=q.get('k'),C=q.get('c'),$=id=>document.getElementById(id);
+const root='https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(P)+'/databases/(default)/documents/';
+const pending='mc.seen.'+C;
+let sending=false,active=false,again=false;
+const attempted=new Set();
+async function flush(){
+ if(!active)return;
+ if(sending){again=true;return} sending=true;
+ try{const paths=JSON.parse(localStorage.getItem(pending)||'[]');if(!paths.length)return;
+ for(const path of paths){
+ if(!/^boxes\/[a-f0-9]{32}\/events\/[rf][a-z0-9_]+$/i.test(path))continue;
+ const res=await fetch(root+path+'?currentDocument.exists=false&key='+encodeURIComponent(K),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:{kind:{stringValue:'read'}}})});
+ if(!res.ok&&res.status!==409)throw Error();
+ localStorage.setItem(pending,JSON.stringify(JSON.parse(localStorage.getItem(pending)||'[]').filter(x=>x!==path)));
+ }$('status').textContent='Connected';}catch{$('status').textContent='Read receipt pending · retrying'}finally{sending=false;if(again){again=false;queueMicrotask(flush)}}
+}
+window.addEventListener('message',async e=>{
+ if(!active||e.source!==$('fr').contentWindow)return;
+ const x=e.data;
+ if(x&&typeof x==='object'&&/^boxes\/[a-f0-9]{32}\/events\/w[a-z0-9_]+$/i.test(x.path)&&/^[a-f0-9]{32}$/.test(x.secret)){
+ const reply=(ok,msg)=>e.source.postMessage({path:x.path,ok,msg},'*');
+ try{if(x.file?.size>400000||typeof x.text!=='string'||x.text.length>5000)throw Error();
+ const enc=new TextEncoder(),key=await crypto.subtle.importKey('raw',enc.encode(x.secret),'AES-GCM',false,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12));
+ function to64(buf){const a=new Uint8Array(buf);let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
+ const payload={text:x.text,file:x.file?to64(await x.file.arrayBuffer()):'',ext:x.file?.name.split('.').pop().toLowerCase()};
+ const body=to64(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(payload))));
+ const r=await fetch(root+x.path+'?currentDocument.exists=false&key='+encodeURIComponent(K),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:{kind:{stringValue:'work'},iv:{stringValue:to64(iv)},body:{stringValue:body}}})});
+ if(r.status===409)return reply(true,'Already submitted');if(!r.ok)throw Error();reply(true,'Submitted');
+ }catch{reply(false,'Not confirmed. Check connection and retry.')}return}
+ if(typeof x==='string'&&/^boxes\/[a-f0-9]{32}\/events\/[rf][a-z0-9_]+$/i.test(x)){
+ if(attempted.has(x))return;
+ localStorage.setItem(pending,JSON.stringify([...new Set([...JSON.parse(localStorage.getItem(pending)||'[]'),x])]));attempted.add(x);flush()}
+});
+window.addEventListener('online',flush);setInterval(()=>{if(active&&navigator.onLine)flush()},20000);
+const u8=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0)),msg=t=>{$('msg').textContent=t};
+async function openPanel(){
+  const pin=$('pin').value.trim();msg('');
+  if(!P||!K||!C){msg('This link is incomplete. Ask your teacher for a new link.');return}
+  if(!pin){msg('Enter your PIN.');return}
+  $('go').disabled=true;$('go').textContent='Opening…';
+  try{
+    const r=await fetch('https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(P)+'/databases/(default)/documents/portals/'+encodeURIComponent(C)+'?key='+encodeURIComponent(K));
+    if(r.status===404){msg('This panel was not found. Ask your teacher for a new link.');return}
+    if(!r.ok){msg('Could not load the panel (error '+r.status+').');return}
+    const f=(await r.json()).fields,km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']),
+      key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:u8(f.salt.stringValue),iterations:200000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+    let html;try{html=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u8(f.iv.stringValue)},key,u8(f.ct.stringValue)))}catch(e){msg('Wrong PIN. Please try again.');return}
+    active=true;$('status').textContent='Connected';flush();$('login').style.display='none';$('fr').srcdoc=html;$('fr').hidden=false;
+  }catch(e){msg('Could not reach the server. Check your internet connection. If Google services are blocked on your network, try a VPN.')}
+  finally{$('go').disabled=false;$('go').textContent='Open my panel'}
+}
+$('go').onclick=openPanel;$('pin').addEventListener('keydown',e=>{if(e.key==='Enter')openPanel()});
+</script>
+</body>
+</html>
