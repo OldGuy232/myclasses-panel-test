@@ -520,7 +520,7 @@ ${plusStudent(c,s)}${sec('Course scores',csRows)}${sec('Class exams',exRows)}${s
 /* ---------- student login panel: encrypted per-student page published to Firestore ---------- */
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
 const rnd=(n,al)=>[...crypto.getRandomValues(new Uint32Array(n))].map(x=>al[x%al.length]).join('');
-const PBASE=()=>lget('classmgr.pbase',location.protocol==='https:'&&location.hostname!=='localhost'?new URL('student.html',location.href).href:'https://example.invalid/student.html');
+const PBASE=()=>lget('classmgr.pbase',location.protocol==='https:'&&location.hostname!=='localhost'?new URL('student.html',location.href).href:'https://OldGuy232-hub.github.io/myclasses-panel-test/www/student.html');
 const portalLink=s=>PBASE()+'#p='+encodeURIComponent(FB.projectId)+'&k='+encodeURIComponent(FB.apiKey)+'&c='+s.portal.code;
 const portalMsg=(s,c)=>'Hi '+s.name+'! Your personal panel for '+c.name+':\n'+portalLink(s)+'\nPIN: '+s.portal.pin+'\nOpen the link and enter your PIN. Please keep it private.';
 async function encPortal(text,pin){const en=new TextEncoder(),salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),km=await crypto.subtle.importKey('raw',en.encode(pin),'PBKDF2',false,['deriveKey']),key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:200000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt']);
