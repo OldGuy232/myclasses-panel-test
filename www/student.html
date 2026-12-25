@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#090B18">
+<meta name="theme-color" content="#0b0d10">
 <title>Student panel</title>
 <style>
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;background:#090B18;color:#F5F5FF;font:15px/1.5 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif}
-#login{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:radial-gradient(900px 420px at 80% -10%,rgba(118,87,246,.25),transparent 60%)}
+#login{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:radial-gradient(900px 420px at 80% -10%,rgba(214,221,232,.12),transparent 60%)}
 .box{width:100%;max-width:360px;background:#15172B;border:1px solid #282A45;border-radius:22px;padding:24px;text-align:center}
 .ic{width:64px;height:64px;border-radius:18px;margin:0 auto 14px;display:grid;place-items:center;font-weight:900;font-size:26px;background:linear-gradient(135deg,#1b1163,#7657F6 60%,#b061f7)}
 h1{margin:0 0 4px;font-size:21px}p{color:#9295B0;margin:0 0 16px;font-size:14px}
@@ -18,11 +18,18 @@ button{width:100%;margin-top:12px;padding:13px;border:0;border-radius:14px;backg
 #msg{min-height:22px;margin-top:12px;color:#FF647C;font-size:14px}
 iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#090B18}
 </style>
+<link rel="stylesheet" href="titanium.css">
+<style>
+#login .box,input,iframe{border-color:var(--line);color:var(--ink);background:var(--bg)}
+#login .box{background:var(--card)}
+#login .ic{background:var(--silver);color:var(--onacc)}
+p{color:var(--mute)}
+</style>
 </head>
 <body>
 <div id="login"><div class="box"><div class="ic">Aa</div><h1>My Classes</h1><p>Enter your PIN to open your personal panel.</p>
-<input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="••••••" aria-label="PIN"><button id="go">Open my panel</button><div id="msg" role="alert"></div></div></div>
-<div style="position:fixed;top:0;left:0;right:0;z-index:2;background:#15172B;padding:6px;font-size:12px"><a href="index.html" style="color:white">‹ Roles</a> · <a href="#" onclick="openPanel();return false" style="color:#bbbaff">Refresh</a> · <span id="status"></span></div>
+<input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="••••••" aria-label="PIN"><button class="btn" id="go">Open my panel</button><div id="msg" role="alert"></div></div></div>
+<div style="position:fixed;top:0;left:0;right:0;z-index:2;background:var(--card);padding:6px;font-size:12px"><a href="index.html" style="color:white">‹ Roles</a> · <a href="#" onclick="openPanel();return false" style="color:var(--acc)">Refresh</a> · <span id="status"></span></div>
 <iframe style="top:36px;height:calc(100% - 36px)" id="fr" sandbox="allow-scripts" hidden title="Your panel"></iframe>
 <script>
 const q=new URLSearchParams(location.hash.slice(1)),P=q.get('p'),K=q.get('k'),C=q.get('c'),$=id=>document.getElementById(id);
