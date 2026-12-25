@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
@@ -136,7 +137,7 @@ let db=null,base=null,saveState='',syncMode='local';
 const LS='classmgr.v2',LSP='classmgr.v2p';let P=[],baseP=null;
 
 /* ---------- persistence ---------- */
-function norm(c){c.days=c.days||[];c.students=c.students||[];c.att=c.att||{};c.grades=c.grades||[];c.hw=c.hw||[];c.act=c.act||{};c.hw.forEach(h=>h.sub=h.sub||{});c.comps=c.comps||[{id:'mid',name:'Midterm exam',max:10},{id:'act',name:'Class activity',max:10},{id:'oral',name:'Oral exam',max:30},{id:'writ',name:'Written exam',max:50}];c.cs=c.cs||{};c.plan=c.plan||{book:'',units:[],log:[]};c.vocab=c.vocab||[];
+function norm(c){c.days=c.days||[];c.students=c.students||[];c.att=c.att||{};c.grades=c.grades||[];c.hw=c.hw||[];c.act=c.act||{};c.hw.forEach(h=>h.sub=h.sub||{});c.comps=c.comps||[{id:'mid',name:'Midterm exam',max:10},{id:'act',name:'Class activity',max:10},{id:'oral',name:'Oral exam',max:30},{id:'writ',name:'Written exam',max:50}];c.cs=c.cs||{};
   c.students.forEach(s=>{s.skills=s.skills||{};s.log=s.log||[];if(s.note){s.log.push({id:uid(),d:todayISO(),t:s.note});delete s.note}});
   c.grades.forEach(g=>{g.weight=g.weight||1;g.cat=g.cat||'Test';g.scores=g.scores||{}});return c}
 function lsSave(){try{localStorage.setItem(LS,JSON.stringify(S.classes))}catch(e){}}
@@ -253,7 +254,7 @@ $('#sheet2').addEventListener('click',e=>{if(e.target.id==='sheet2'){closeSheet2
   else{const iso=k==='today'?todayISO():b.dataset.iso,cb=pk.cb;closeSheet2();cb(iso)}});
 document.addEventListener('click',e=>{const el=e.target.closest('[data-pick]');if(el)pickDate(el.dataset.iso||todayISO(),iso=>{el.dataset.iso=iso;el.value=fd(iso)})});
 const tspan=x=>esc(x.time)+(x.end?' – '+esc(x.end):'');
-function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),1800)}
+function toast(m){const t=$('#toast');t.textContent=tr(m);t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),1800)}
 /* ---------- helpers ---------- */
 const cls=()=>S.classes.find(c=>c.id===nav.cid);
 const stu=(c,id)=>c.students.find(s=>s.id===id);
@@ -277,7 +278,7 @@ if(NATIVE){try{Capacitor.Plugins.App.addListener('backButton',onBack)}catch(e){}
 const pctChip=(p,good=75)=>p===null?'–':`<span class="chip ${p>=good?'ok':'no'}">${p}%</span>`;
 
 /* ---------- sheet ---------- */
-function openSheet(h){$('#sin').innerHTML=h;$('#sheet').classList.add('show')}
+function openSheet(h){$('#sin').innerHTML=h;translateUI($('#sin'));$('#sheet').classList.add('show')}
 function closeSheet(){$('#sheet').classList.remove('show')}
 function form(title,fields,ok,okLabel='Save'){
   openSheet(`<h2 style="margin-top:0">${esc(title)}</h2>`+fields.map(f=>{
@@ -344,7 +345,7 @@ function vReport(c){
   <button class="btn full" data-a="csv">Export class report (CSV)</button><div id="st">${esc(saveState)}</div>`}
 function vClass(){
   const c=cls();if(!c){nav.cid=null;return vClasses()}
-  const tabs=[['att','Attendance'],['act','Activity'],['hw','Homework'],['scr','Scores'],['grd','Exams'],['plan','Plan'],['voc','Vocab'],['stu','Students'],['rep','Report']];let body='';
+  const tabs=[['att','Attendance'],['act','Activity'],['hw','Homework'],['scr','Scores'],['grd','Exams'],['tuition','Tuition'],['stu','Students'],['rep','Report']];let body='';
   if(nav.ctab==='stu')body=(c.students.length?c.students.map(s=>`<div class="card tap" data-a="openStu" data-cid="${c.id}" data-id="${s.id}"><div class="row"><b class="sp">${esc(s.name)}</b><span class="mute">${s.log.length?'📝 '+s.log.length+' ':''}›</span></div></div>`).join(''):`<div class="card empty">No students yet</div>`)+`<button class="btn full" data-a="addStudent">+ New student</button>${fbOn()?'<button class="btn ghost full sm" style="margin-top:8px" data-a="pubAll">Publish all student panels</button>':''}`;
   if(nav.ctab==='att')body=vAtt(c);
   if(nav.ctab==='grd')body=(c.grades.length?[...c.grades].sort((a,b)=>b.date.localeCompare(a.date)).map(g=>{const v=Object.values(g.scores).filter(x=>x!==''&&!isNaN(x));const m=v.length?r1(v.reduce((a,b)=>a+ +b,0)/v.length):null;return `<div class="card tap" data-a="openGrade" data-id="${g.id}"><div class="row"><div class="sp"><b>${esc(g.title)}</b> <span class="chip">${esc(g.cat)}</span><div class="mute">${fd(g.date)} · out of ${g.max}${g.weight!==1?' · weight ×'+g.weight:''}</div></div><div class="mute">${m!==null?'avg '+m:'empty'} ›</div></div></div>`}).join(''):`<div class="card empty">No assessments yet</div>`)+`<button class="btn full" data-a="addExam">+ New class exam</button>`;
@@ -352,11 +353,11 @@ function vClass(){
   if(nav.ctab==='act')body=vAct(c);
   if(nav.ctab==='hw')body=vHwList(c);
   if(nav.ctab==='scr')body=vScores(c);
-  if(nav.ctab==='plan')body=vPlan(c);
-  if(nav.ctab==='voc')body=vVoc(c);
+  if(nav.ctab==='tuition')body=billing(c);
+
   return `<button class="back" data-a="backClasses">‹ Classes</button><div class="row"><div class="sp"><h1>${esc(c.name)} ${c.level?`<span class="chip">${esc(c.level)}</span>`:''}</h1></div><button class="btn ghost sm" data-a="editClass">Edit</button></div>
   <div class="tabs">${tabs.map(([k,l])=>`<button data-a="ctab" data-id="${k}" class="${nav.ctab===k?'on':''}">${l}</button>`).join('')}</div>${body}
-  ${nav.ctab==='stu'?`<button class="btn red full sm" style="margin-top:18px" data-a="delClass">Delete class</button>`:''}`}
+  <button class="btn red full sm" style="margin-top:22px" data-a="delClass">Delete class</button>`}
 function vGrade(){
   const c=cls(),g=c&&c.grades.find(x=>x.id===nav.gid);if(!g){nav.gid=null;return vClass()}
   return `<button class="back" data-a="backGrade">‹ ${esc(c.name)}</button><h1>${esc(g.title)}</h1><div class="mute">${esc(g.cat)} · ${fd(g.date)} · out of ${g.max}${g.weight!==1?' · weight ×'+g.weight:''}</div><div style="height:10px"></div>`+
@@ -392,7 +393,7 @@ function vPrivDet(){const p=P.find(x=>x.id===nav.pid);if(!p){nav.pid=null;return
   const m=todayISO().slice(0,7),mc=p.sessions.filter(x=>x.d.startsWith(m)).length,hrs=r1(p.sessions.reduce((a,x)=>a+(+x.dur||0),0)/60);
   return `<button class="back" data-a="backP">‹ Private lessons</button><div class="row" style="gap:14px">${avatar(p.name,56)}<div class="sp"><h1>${esc(p.name)}</h1></div><button class="btn ghost sm" data-a="editP">Edit</button></div><div class="mute">${p.days.length?ORDER.filter(d=>p.days.includes(d)).map(d=>DAYS[d].slice(0,3)).join(', ')+(p.time?' · '+tspan(p):''):''}${p.phone?' · 📞 <a href="tel:'+esc(p.phone)+'" style="color:inherit">'+esc(p.phone)+'</a>':''}</div>
   <div class="stats"><div class="stat"><b>${mc}</b>This month</div><div class="stat"><b>${hrs}</b>Hours taught</div><div class="stat"><b>${money(pUnpaid(p))}</b>Unpaid</div></div>
-  <h2>Goal and plan</h2><textarea data-a="pgoal" placeholder="Goal, level, what to focus on…">${esc(p.goal||'')}</textarea>
+  <h2>Goal</h2><textarea data-a="pgoal" placeholder="Goal, level, what to focus on…">${esc(p.goal||'')}</textarea>
   <div class="row" style="margin-top:14px"><h2 class="sp" style="margin:0">Sessions</h2><button class="btn sm" data-a="logSes">+ Log session</button></div><div style="height:8px"></div>`+(p.sessions.length?[...p.sessions].sort((a,b)=>b.d.localeCompare(a.d)).map(x=>`<div class="card"><div class="row"><div class="sp"><b>${fd(x.d)}</b>${x.dur?` <span class="mute">${esc(x.dur)} min</span>`:''}<div>${esc(x.topic||'')}</div>${x.hw?`<div class="mute">Homework: ${esc(x.hw)}</div>`:''}</div><div style="text-align:right"><button class="btn sm ${x.paid?'ghost':'red'}" data-a="payS" data-id="${x.id}">${x.fee?money(x.fee)+' · ':''}${x.paid?'Paid':'Unpaid'}</button><div class="mute tap" data-a="delSes" data-id="${x.id}" style="color:var(--no);margin-top:4px">delete</div></div></div></div>`).join(''):`<div class="card empty">No sessions logged yet</div>`)+(pUnpaid(p)?`<button class="btn ghost full sm" data-a="payAll">Mark all as paid</button>`:'')+`<button class="btn red full sm" style="margin-top:14px" data-a="delP">Delete private student</button>`}
 const csGet=(c,k,sid)=>{const v=(c.cs[k]||{})[sid];return v===undefined||v===''?null:+v};
 function course(c,sid){let t=0,mx=0,n=0;c.comps.forEach(p=>{const v=csGet(c,p.id,sid);if(v!==null){t+=v;mx+=p.max;n++}});return{t:r1(t),n,pct:mx?Math.round(t/mx*1000)/10:null,full:c.comps.reduce((a,p)=>a+p.max,0)}}
@@ -410,7 +411,7 @@ function editComps(){const c=cls(),f=[];for(let i=0;i<6;i++){const p=c.comps[i]|
 /* ---------- premium UI v2: icons, dashboard, schedule, lists, payments ---------- */
 let _sf=0;
 const IC={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',cal:'<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>',book:'<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/>',bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>',plus:'<path d="M12 5v14M5 12h14"/>',check:'<path d="M20 6 9 17l-5-5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',wallet:'<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',alert:'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',chev:'<path d="m9 6 6 6-6 6"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',clip:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/>'};
-const ic=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${IC[n]||''}</svg>`;
+const ic=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${IC[n]||(n==='gear'?'<circle cx="12" cy="12" r="4"/><path d="M5 5L10 3H14L19 5L22 12L19 19L14 21H10L5 19L2 12Z"/>':'')}</svg>`;
 const toMin=t=>{if(!t)return null;const a=t.split(':');return +a[0]*60+ +a[1]};
 const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
 const wdOf=iso=>new Date(iso+'T12:00:00Z').getUTCDay();
@@ -424,23 +425,23 @@ function originalDayItems(wd){const it=[];S.classes.forEach(c=>{if(c.days.includ
 function itemCard(x,s,isNext){const open=x.k==='c'?`data-a="openClass" data-id="${x.o.id}"`:`data-a="openP" data-id="${x.o.id}"`,badge=s==='live'?'<span class="pill ok">In progress</span>':isNext?'<span class="pill">Next up</span>':s==='done'?'<span class="pill">Done</span>':'';
   return `<div class="it ${s==='live'?'live':isNext?'next':s==='done'?'done':''}"><div class="card tap" ${open}><div class="li"><div style="min-width:58px"><b>${esc(x.time||'—')}</b><div class="mute">${esc(x.end||'')}</div></div><div class="t"><b>${esc(x.name)}</b><div class="mute">${x.sub}${x.lv?' · '+esc(x.lv):''}</div></div>${badge}</div></div></div>`}
 const overdueHw=()=>{const t=todayISO(),o=[];S.classes.forEach(c=>c.hw.forEach(h=>{if(h.due<t){const m=c.students.filter(s=>!(h.sub[s.id]==='d'||h.sub[s.id]==='l')).length;if(m>0)o.push({c,h,m})}}));return o};
-const notifCount=()=>S.classes.flatMap(flags).length+overdueHw().length+(P.reduce((a,p)=>a+pUnpaid(p),0)>0?1:0);
+
 function countUp(){document.querySelectorAll('[data-count]').forEach(el=>{const to=+el.dataset.count,t0=performance.now(),f=t=>{const k=Math.min(1,(t-t0)/700);el.textContent=Math.round(to*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)})}
 function withClass(fn){if(!S.classes.length){toast('Create a class first');return}if(S.classes.length===1){fn(S.classes[0].id);return}
   window._wc=fn;openSheet(`<h2 style="margin-top:0">Choose a class</h2>`+S.classes.map(c=>`<div class="card tap" data-a="pickc" data-id="${c.id}"><div class="li"><div class="t"><b>${esc(c.name)}</b><div class="mute">${c.students.length} students</div></div>${ic('chev',18)}</div></div>`).join(''))}
 function openNotifs(){const fl=S.classes.flatMap(flags),od=overdueHw(),un=P.reduce((a,p)=>a+pUnpaid(p),0);
   const rn=(i,t,sub,a,tn)=>`<div class="card tap" ${a}><div class="li"><span style="color:var(--${tn})">${ic(i,20)}</span><div class="t"><b>${t}</b><div class="mute">${sub}</div></div></div></div>`;
-  const rows=[...fl.slice(0,5).map(x=>rn('alert',esc(x.s.name),esc(x.c.name)+' · '+esc(x.w),`data-a="openStu" data-cid="${x.c.id}" data-id="${x.s.id}"`,'late')),...od.slice(0,5).map(x=>rn('clip',esc(x.h.title)+' is overdue',esc(x.c.name)+' · '+x.m+' not submitted',`data-a="openHwG" data-cid="${x.c.id}" data-id="${x.h.id}"`,'no')),...(un?[rn('wallet','Unpaid private lessons','Pending '+money(un),'data-a="tab" data-id="pay"','late')]:[])];
+  const rows=[...fl.map(x=>rn('alert',esc(x.s.name),esc(x.c.name)+' · '+esc(x.w),`data-a="openStu" data-cid="${x.c.id}" data-id="${x.s.id}"`,'late')),...od.map(x=>rn('clip',esc(x.h.title)+' is overdue',esc(x.c.name)+' · '+x.m+' not submitted',`data-a="openHwG" data-cid="${x.c.id}" data-id="${x.h.id}"`,'no')),...(un?[rn('wallet','Unpaid private lessons','Pending '+money(un),'data-a="tab" data-id="pay"','late')]:[])];
   openSheet(`<h2 style="margin-top:0">Notifications</h2>`+(rows.length?rows.join(''):`<div class="card empty">You're all caught up 🎉</div>`)+`<button class="btn ghost full sm" id="nx">Close</button>`);$('#nx').onclick=closeSheet}
 function vHome(){
-  const now=nowMin(),wd=new Date().getDay(),hr=new Date().getHours(),greet=hr<12?'Good morning':hr<18?'Good afternoon':'Good evening',nm=UNAME(),items=dayItems(wd),sts=items.map(x=>sstate(x,now)),ni=sts.indexOf('up'),nStu=S.classes.reduce((a,c)=>a+c.students.length,0),fl=S.classes.flatMap(flags);
-  return `<div class="hdr">${avatar(nm||'Teacher',46)}<div class="sp"><div class="mute">${DAYS[wd]} · ${fd(todayISO())}</div><h1>${greet}${nm?', '+esc(nm):''}</h1></div><div class="bell tap" data-a="notifs">${ic('bell',20)}${notifCount()?'<i></i>':''}</div></div>
-  <div class="card wel"><b style="font-size:16px">${items.length?'You have '+items.length+' session'+(items.length>1?'s':'')+' today':'No sessions today'}</b><div class="mute" style="margin-top:2px">${ni>=0?'Next: '+esc(items[ni].name)+' at '+esc(items[ni].time||'—'):'Enjoy your free time ✨'}</div></div>
-  <div class="sg"><div class="sc"><div class="ico">${ic('book',18)}</div><b data-count="${S.classes.length}">${S.classes.length}</b><span>Total classes</span></div><div class="sc"><div class="ico">${ic('users',18)}</div><b data-count="${nStu}">${nStu}</b><span>Total students</span></div><div class="sc"><div class="ico">${ic('clock',18)}</div><b data-count="${items.length}">${items.length}</b><span>Today</span></div></div>
-  <div class="qa">${[['student','plus','Add student'],['class','book','Create class'],['att','check','Attendance'],['hw','clip','Homework']].map(([k,i,l])=>`<button data-a="qa" data-v="${k}"><span>${ic(i,18)}</span>${l}</button>`).join('')}</div>
-  <div class="sec"><h2>Today's schedule</h2><a data-a="tab" data-id="schedule">See all</a></div>`+(items.length?`<div class="tl">${items.map((x,i)=>itemCard(x,sts[i],i===ni)).join('')}</div>`:`<div class="card empty">No sessions today 🎉</div>`)+
-  `<div class="sec"><h2>Needs attention</h2></div>`+(fl.length?fl.slice(0,6).map(x=>{const at=attStats(x.c,x.s.id),f=final(x.c,x.s.id);return `<div class="card tap" data-a="openStu" data-cid="${x.c.id}" data-id="${x.s.id}"><div class="li">${avatar(x.s.name,40)}<div class="t"><b>${esc(x.s.name)}</b><div class="mute">${esc(x.c.name)}</div><div style="margin-top:4px">${at.pct!==null?`<span class="pill ${tone(at.pct)}">Attendance ${at.pct}%</span> `:''}${f!==null?`<span class="pill ${tone(f,70,60)}">Score ${f}%</span>`:''}</div></div><span style="color:var(--late)">${ic('alert',20)}</span></div><div class="mute" style="margin-top:6px;font-size:12px">⚠ ${esc(x.w)}</div></div>`}).join(''):`<div class="card empty">Everyone is on track ✅</div>`)+
-  `<div class="sec"><h2>Private lessons</h2><a data-a="tab" data-id="private">Open</a></div><div class="card tap" data-a="tab" data-id="private"><div class="li"><span class="av" style="width:40px;height:40px;border-radius:12px;background:var(--accbg);color:var(--acc2)">${ic('user',18)}</span><div class="t"><b>${P.length} private student${P.length===1?'':'s'}</b><div class="mute">${privSummary()}</div></div>${ic('chev',18)}</div></div>`}
+  const now=nowMin(),wd=new Date().getDay(),hr=new Date().getHours(),greet=hr<12?'Good morning':hr<18?'Good afternoon':'Good evening',nm=UNAME(),items=dayItems(wd),sts=items.map(x=>sstate(x,now)),ni=sts.indexOf('up');
+  return `<div class="hdr">${avatar(nm||'Teacher',46)}<div class="sp"><div class="mute">${DAYS[wd]} · ${fd(todayISO())}</div><h1>${greet}${nm?', '+esc(nm):''}</h1></div><div class="bell tap" data-a="notifs">${ic('bell',20)}${unread()?'<i></i>':''}</div></div>
+
+
+
+  <div class="sec"><h2>Today's schedule</h2><a data-a="tab" data-id="schedule">See all</a></div>`+(items.length?`<div class="tl">${items.slice(0,3).map((x,i)=>itemCard(x,sts[i],i===ni)).join('')}</div>`:`<div class="card empty">No sessions today 🎉</div>`)}
+
+
 function vSchedule(){const td=new Date().getDay(),d=nav.sday==null?td:nav.sday,items=dayItems(d),now=nowMin(),days=[6,0,1,2,3,4,5];
   return `<h1>Schedule</h1><div class="mute">Weekly timetable of classes and private lessons</div><div class="chips">${days.map(x=>`<button data-a="sday" data-v="${x}" class="${x===d?'on':''}">${DAYS[x].slice(0,3)}${x===td?' •':''}</button>`).join('')}</div>`+(items.length?`<div class="tl">${items.map(x=>itemCard(x,d===td?sstate(x,now):'up',false)).join('')}</div>`:`<div class="card empty">Nothing scheduled on ${DAYS[d]}</div>`)+
   `<div class="sec"><h2>Weekly overview</h2></div><div class="card">${days.map(x=>{const n=dayItems(x).length;return `<div class="li" style="padding:6px 0"><div style="width:44px">${DAYS[x].slice(0,3)}</div><div class="t">${prog(Math.min(100,n*25))}</div><div class="mute" style="width:78px;text-align:right">${n} session${n===1?'':'s'}</div></div>`}).join('')}</div>`}
@@ -470,36 +471,39 @@ function vPay(){const all=P.flatMap(p=>p.sessions.map(x=>({p,x}))),sum=f=>all.fi
   <div class="card"><div class="li"><div class="t"><b>Received this month</b><div class="mute">Paid sessions since the 1st</div></div><b style="color:var(--ok)">${money(sum(a=>a.x.paid&&a.x.d.startsWith(m)))}</b></div></div><div class="sec"><h2>By student</h2></div>`+
   (P.length?P.map(p=>{const u=pUnpaid(p),t=p.sessions.reduce((s,x)=>s+(+x.fee||0),0);return `<div class="card tap" data-a="openP" data-id="${p.id}"><div class="li">${avatar(p.name,40)}<div class="t"><b>${esc(p.name)}</b><div class="mute">Total ${money(t)} · ${p.sessions.length} sessions</div></div><span class="pill ${u?'wa':'ok'}">${u?'Pending '+money(u):'Paid'}</span></div></div>`}).join(''):`<div class="card empty">No private students yet</div>`)+
   `<div class="sec"><h2>Payment history</h2></div>`+(hist.length?hist.map(({p,x})=>`<div class="card"><div class="li"><div class="t"><b>${esc(p.name)}</b><div class="mute">${fd(x.d)}${x.topic?' · '+esc(x.topic.slice(0,26)):''}</div></div><button class="btn sm ${x.paid?'okb':'wab'}" data-a="payTog" data-pid="${p.id}" data-id="${x.id}">${x.fee?money(x.fee)+' · ':''}${x.paid?'Paid':'Pending'}</button></div></div>`).join(''):`<div class="card empty">No sessions logged yet</div>`)}
-function vMore(){const row=(i,t,sub,a)=>`<div class="card tap" ${a}><div class="li"><span class="av" style="width:40px;height:40px;border-radius:12px;background:var(--accbg);color:var(--acc2)">${ic(i,18)}</span><div class="t"><b>${t}</b><div class="mute">${sub}</div></div>${ic('chev',18)}</div></div>`;
-  return `<h1>More</h1><div class="mute">Tools and settings</div><div style="height:10px"></div>`+row('user','Private lessons',privSummary(),'data-a="tab" data-id="private"')+row('wallet','Payments','Received and pending fees','data-a="tab" data-id="pay"')+row('clip','Homework','All assignments across classes','data-a="tab" data-id="hwall"')+row('book','Question bank',Q.filter(x=>x.kind==='q').length+' questions','data-a="tab" data-id="bank"')+row('clip','Tests',Q.filter(x=>x.kind==='t').length+' tests','data-a="tab" data-id="tests"')+
-  `<div class="sec"><h2>Settings</h2></div>`+row('user','Display name',UNAME()?esc(UNAME()):'Shown in your greeting','data-a="setName"')+
+const menuRow=(i,t,sub,a)=>`<div class="card tap" ${a}><div class="li"><span class="av" style="width:40px;height:40px;border-radius:12px;background:var(--accbg);color:var(--acc2)">${ic(i,18)}</span><div class="t"><b>${t}</b><div class="mute">${sub}</div></div>${ic('chev',18)}</div></div>`;
+function vMore(){const row=menuRow,nStu=S.classes.reduce((n,c)=>n+c.students.length,0),fl=S.classes.flatMap(flags),items=dayItems(new Date().getDay());return `<h1>More</h1>  <div class="sg"><div class="sc"><div class="ico">${ic('book',18)}</div><b data-count="${S.classes.length}">${S.classes.length}</b><span>Total classes</span></div><div class="sc"><div class="ico">${ic('users',18)}</div><b data-count="${nStu}">${nStu}</b><span>Total students</span></div><div class="sc"><div class="ico">${ic('clock',18)}</div><b data-count="${items.length}">${items.length}</b><span>Today</span></div></div>  <div class="qa">${[['student','plus','Add student'],['class','book','Create class'],['att','check','Attendance'],['hw','clip','Homework']].map(([k,i,l])=>`<button data-a="qa" data-v="${k}"><span>${ic(i,18)}</span>${l}</button>`).join('')}</div>`+row('bell','Notifications','', 'data-a="notifs"')+
+  row('user','Private lessons',privSummary(),'data-a="tab" data-id="private"')+row('wallet','Payments','Received and pending fees','data-a="tab" data-id="pay"')+row('clip','Homework','All assignments across classes','data-a="tab" data-id="hwall"')+row('wallet','Class tuition','','data-a="tab" data-id="fees"')+row('clip','Tests','','data-a="tab" data-id="tests"')+
+  `<div class="sec"><h2>Needs attention</h2></div>`+(fl.length?fl.slice(0,6).map(x=>{const at=attStats(x.c,x.s.id),f=final(x.c,x.s.id);return `<div class="card tap" data-a="openStu" data-cid="${x.c.id}" data-id="${x.s.id}"><div class="li">${avatar(x.s.name,40)}<div class="t"><b>${esc(x.s.name)}</b><div class="mute">${esc(x.c.name)}</div><div style="margin-top:4px">${at.pct!==null?`<span class="pill ${tone(at.pct)}">Attendance ${at.pct}%</span> `:''}${f!==null?`<span class="pill ${tone(f,70,60)}">Score ${f}%</span>`:''}</div></div><span style="color:var(--late)">${ic('alert',20)}</span></div><div class="mute" style="margin-top:6px;font-size:12px">⚠ ${esc(x.w)}</div></div>`}).join(''):`<div class="card empty">Everyone is on track ✅</div>`)}
+function settingsBody(){const row=menuRow;return (
+row('user','Display name',UNAME()?esc(UNAME()):'Shown in your greeting','data-a="setName"')+
   `<div class="card"><div class="row"><span class="sp"><b>Calendar</b><div class="mute">Date format across the app</div></span><div class="seg"><button data-a="cal" data-v="j" class="${CAL==='j'?'on':''}">Shamsi</button><button data-a="cal" data-v="g" class="${CAL==='g'?'on':''}">Gregorian</button></div></div></div>`+
-  `<div class="sec"><h2>Backup and sync</h2></div><div class="card"><div class="mute">${syncMode==='cloud'?'☁️ Synced with your Claude account. Open this same link on your phone or desktop and you will see the same data.':homeSync()}</div><div class="row" style="margin-top:10px"><button class="btn ghost sm sp" data-a="backup">Download backup</button><button class="btn ghost sm sp" data-a="restore">Restore backup</button></div>${HAS_CLAUDE()?'':'<button class="btn full sm" style="margin-top:8px" data-a="cloud">☁️ Cloud sync settings</button>'}<div id="st">${esc(saveState)}</div></div>`}
-/* ---------- teaching toolkit: question bank, tests, CEFR, vocabulary, coursebook plan ---------- */
-const SKILLS_Q=['Grammar','Vocabulary','Reading','Listening','Writing','Speaking'],LV=['A1','A2','B1','B2','C1','C2'],QT=['Multiple choice','True / False','Short answer','Fill in the blank'];
-let Q=lget('classmgr.v2q',[]),baseQ=null,_vr=null;
+  `<div class="sec"><h2>Backup and sync</h2></div><div class="card"><div class="mute">${syncMode==='cloud'?'☁️ Synced with your Claude account. Open this same link on your phone or desktop and you will see the same data.':homeSync()}</div><div class="row" style="margin-top:10px"><button class="btn ghost sm sp" data-a="backup">Download backup</button><button class="btn ghost sm sp" data-a="restore">Restore backup</button></div>${HAS_CLAUDE()?'':'<button class="btn full sm" style="margin-top:8px" data-a="cloud">☁️ Cloud sync settings</button>'}<div id="st">${esc(saveState)}</div></div>`)}
+
+const LV=['A1','A2','B1','B2','C1','C2'];
+let Q=lget('classmgr.v2q',[]),baseQ=null;
 const lsSaveQ=()=>lset('classmgr.v2q',Q);
 async function saveQ(x){x.u=Date.now();lsSaveQ();scheduleSync();if(!db||!baseQ)return;try{await db.doc(baseQ+'/'+x.id).set(JSON.parse(JSON.stringify(x)))}catch(e){}}
 async function removeQ(id){tomb('bank',id);Q=Q.filter(x=>x.id!==id);lsSaveQ();scheduleSync();if(db&&baseQ){try{await db.doc(baseQ+'/'+id).delete()}catch(e){}}}
 const cefrBlock=s=>`<h2>CEFR level</h2><div class="chips">${LV.map(l=>`<button data-a="cefr" data-v="${l}" class="${s.cefr&&s.cefr.level===l?'on':''}">${l}</button>`).join('')}</div>${s.cefr&&s.cefr.hist.length>1?`<div class="mute" style="font-size:12px">History: ${s.cefr.hist.map(h=>h.l+' ('+fd(h.d)+')').join(' → ')}</div>`:''}`;
-function vPlan(c){const pl=c.plan,tot=pl.units.length,d=pl.units.filter(u=>u.done).length,pc=tot?Math.round(d/tot*100):0;
-  return `<div class="card"><div class="li"><div class="t"><b>${pl.book?esc(pl.book):'Coursebook'}</b><div class="mute">${tot?d+' of '+tot+' units done':'Add units to track progress'}</div></div><button class="btn ghost sm" data-a="editBook">Edit</button></div>${tot?`<div style="margin-top:10px">${prog(pc,pc===100?'ok':'')}</div>`:''}</div>`+
-  pl.units.map(u=>`<div class="card"><div class="li"><button class="btn sm ${u.done?'okb':'ghost'}" data-a="unitTog" data-id="${u.id}">${u.done?'✓':'○'}</button><div class="t"><b>${esc(u.t)}</b></div><span class="mute tap" data-a="unitDel" data-id="${u.id}">✕</span></div></div>`).join('')+
-  `<button class="btn ghost full sm" data-a="addUnit">+ Add units</button><div class="sec"><h2>Lesson log</h2><a data-a="addLesson">+ Add</a></div>`+(pl.log.length?[...pl.log].sort((a,b)=>b.d.localeCompare(a.d)).map(l=>`<div class="card"><div class="mute">${fd(l.d)}</div><b>${esc(l.obj||'Lesson')}</b>${l.cov?`<div class="mute">${esc(l.cov)}</div>`:''}<div class="mute tap" style="color:var(--no);margin-top:4px" data-a="lessonDel" data-id="${l.id}">delete</div></div>`).join(''):`<div class="card empty">No lessons logged yet</div>`)}
-function vVoc(c){const q=(nav.vq||'').toLowerCase(),list=c.vocab.filter(w=>(w.w+' '+w.m).toLowerCase().includes(q)),units=[...new Set(list.map(w=>w.u||'—'))];
-  return `<div class="row"><b class="sp">${c.vocab.length} words</b><button class="btn ghost sm" data-a="vrStart">Review</button><button class="btn sm" data-a="addWord">+ Word</button></div><div class="sw" style="margin:10px 0">${ic('search',18)}<input data-a="search" data-f="vq" placeholder="Search words…" value="${esc(nav.vq||'')}"></div>`+
-  (list.length?units.map(u=>`<div class="sec" style="margin:14px 0 8px"><h2>${u==='—'?'No unit':'Unit '+esc(u)}</h2></div>`+list.filter(w=>(w.u||'—')===u).map(w=>`<div class="card"><div class="li"><div class="t"><b>${esc(w.w)}</b> <span class="mute">${esc(w.m)}</span>${w.e?`<div class="mute" style="font-style:italic">${esc(w.e)}</div>`:''}</div><span class="mute tap" data-a="wordDel" data-id="${w.id}">✕</span></div></div>`).join('')).join(''):`<div class="card empty">No words yet</div>`)}
-function drawVR(){const v=_vr,w=v.l[v.i];openSheet(`<div class="card tap" data-a="vrflip" style="min-height:150px;display:grid;place-items:center;text-align:center">${v.s?`<div><b style="font-size:22px">${esc(w.m)}</b>${w.e?`<div class="mute" style="margin-top:8px;font-style:italic">${esc(w.e)}</div>`:''}</div>`:`<div><b style="font-size:28px">${esc(w.w)}</b><div class="mute" style="margin-top:6px">Tap to reveal</div></div>`}</div><div class="row" style="margin-top:12px"><button class="btn ghost sp" data-a="vrprev">‹</button><span class="mute">${v.i+1} / ${v.l.length}</span><button class="btn sp" data-a="vrnext">›</button></div><div class="row" style="margin-top:10px"><button class="btn ghost sm sp" data-a="vrshuf">Shuffle</button><button class="btn ghost sm sp" id="vx">Close</button></div>`);$('#vx').onclick=closeSheet}
-function vBank(){const q=(nav.bq||'').toLowerCase(),sf=nav.bs||'all',lf=nav.bl||'all',all=Q.filter(x=>x.kind==='q'),qs=all.filter(x=>x.text.toLowerCase().includes(q)&&(sf==='all'||x.skill===sf)&&(lf==='all'||x.level===lf));
-  return `<button class="back" data-a="tab" data-id="more">‹ More</button><div class="row"><h1 class="sp">Question bank</h1><button class="btn sm" data-a="addQ">${ic('plus',16)} New</button></div><div class="mute">${all.length} question${all.length===1?'':'s'}</div><div class="sw" style="margin-top:10px">${ic('search',18)}<input data-a="search" data-f="bq" placeholder="Search questions…" value="${esc(nav.bq||'')}"></div><div class="chips">${['all',...SKILLS_Q].map(k=>`<button data-a="qsk" data-v="${k}" class="${sf===k?'on':''}">${k==='all'?'All skills':k}</button>`).join('')}</div><div class="chips" style="margin-top:0">${['all',...LV].map(k=>`<button data-a="qlv" data-v="${k}" class="${lf===k?'on':''}">${k==='all'?'All levels':k}</button>`).join('')}</div>`+
-  (qs.length?qs.map(x=>`<div class="card tap" data-a="editQ" data-id="${x.id}"><div class="li"><b class="t">${esc(x.text.slice(0,120))}</b><span class="mute tap" data-a="qDel" data-id="${x.id}">✕</span></div><div style="margin-top:6px"><span class="pill">${x.skill}</span> <span class="pill wa">${x.level}</span> <span class="pill">${x.type}</span></div></div>`).join(''):`<div class="card empty">${all.length?'No questions match':'No questions yet. Tap New to add one.'}</div>`)}
-function qForm(x){x=x||{};form(x.id?'Edit question':'New question',[{k:'type',label:'Type',type:'select',options:QT,value:x.type||QT[0]},{k:'skill',label:'Skill',type:'select',options:SKILLS_Q,value:x.skill||'Grammar'},{k:'level',label:'CEFR level',type:'select',options:LV,value:x.level||'B1'},{k:'text',label:'Question',type:'area',value:x.text||''},{k:'opts',label:'Options, one per line (multiple choice only)',type:'area',value:(x.opts||[]).join('\n')},{k:'ans',label:'Correct answer',value:x.ans||''}],
-  v=>{if(!v.text)return false;const o={id:x.id||uid(),kind:'q',type:v.type,skill:v.skill,level:v.level,text:v.text,opts:v.opts?v.opts.split('\n').map(s=>s.trim()).filter(Boolean):[],ans:v.ans};if(x.id)Q=Q.map(y=>y.id===x.id?o:y);else Q.push(o);saveQ(o);render()})}
-function pickQs(title){openSheet(`<h2 style="margin-top:0">Choose questions</h2><div style="max-height:52vh;overflow:auto">${Q.filter(x=>x.kind==='q').map(x=>`<label class="chk"><input type="checkbox" data-q="${x.id}"><span>${esc(x.text.slice(0,90))}<br><span class="pill">${x.skill}</span> <span class="pill wa">${x.level}</span></span></label>`).join('')}</div><button class="btn full" style="margin-top:12px" id="qok">Create test</button>`);
-  $('#qok').onclick=()=>{const ids=[...document.querySelectorAll('#sin [data-q]')].filter(e=>e.checked).map(e=>e.dataset.q);if(!ids.length){toast('Pick at least one question');return}const t={id:uid(),kind:'t',title,qids:ids,d:todayISO()};Q.push(t);saveQ(t);closeSheet();go({tab:'tests',tid:t.id})}}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 function testText(t,key){const qs=t.qids.map(id=>Q.find(x=>x.id===id)).filter(Boolean);
   return [t.title,'Name: ____________   Date: ________','',...qs.map((x,i)=>[`${i+1}. ${x.text}`,...(x.type==='Multiple choice'?(x.opts||[]).map((p,j)=>'   '+String.fromCharCode(65+j)+') '+p):[]),x.type==='True / False'?'   True  /  False':(x.type==='Short answer'||x.type==='Fill in the blank')?'   ______________________':''].filter(Boolean).join('\n')),...(key?['','ANSWER KEY',...qs.map((x,i)=>`${i+1}. ${x.ans||'—'}`)]:[])].join('\n')}
-function vTests(){const ts=Q.filter(x=>x.kind==='t');return `<button class="back" data-a="tab" data-id="more">‹ More</button><div class="row"><h1 class="sp">Tests</h1><button class="btn sm" data-a="addT">${ic('plus',16)} New</button></div><div class="mute">Build printable tests from your question bank</div><div style="height:10px"></div>`+(ts.length?ts.map(t=>`<div class="card tap" data-a="openT" data-id="${t.id}"><div class="li"><div class="t"><b>${esc(t.title)}</b><div class="mute">${t.qids.length} questions · ${fd(t.d)}</div></div><span class="mute tap" data-a="tDel" data-id="${t.id}">✕</span></div></div>`).join(''):`<div class="card empty">No tests yet</div>`)}
+function vTests(){const ts=Q.filter(x=>x.kind==='t');return `<button class="back" data-a="tab" data-id="more">‹ More</button><div class="row"><h1 class="sp">Tests</h1></div>`+(ts.length?ts.map(t=>`<div class="card tap" data-a="openT" data-id="${t.id}"><div class="li"><div class="t"><b>${esc(t.title)}</b><div class="mute">${t.qids.length} questions · ${fd(t.d)}</div></div><span class="mute tap" data-a="tDel" data-id="${t.id}">✕</span></div></div>`).join(''):`<div class="card empty">No tests yet</div>`)}
 function vTest(){const t=Q.find(x=>x.id===nav.tid);if(!t){nav.tid=null;return vTests()}return `<button class="back" data-a="tab" data-id="tests">‹ Tests</button><h1>${esc(t.title)}</h1><div class="mute">${t.qids.length} questions</div><div class="row" style="margin:12px 0"><button class="btn ghost sm sp" data-a="tCopy" data-k="0">Copy test</button><button class="btn ghost sm sp" data-a="tCopy" data-k="1">Copy with answer key</button></div><button class="btn full sm" data-a="tShare">Share as a text file</button><pre class="pre">${esc(testText(t,true))}</pre>`}
 /* ---------- student panel: a personal, self-contained page for one student ---------- */
 function panelHtml(c,s){
@@ -509,10 +513,10 @@ function panelHtml(c,s){
   const sec=(t,b)=>`<h2>${t}</h2><div class="c">${b||'<div class="m">Nothing yet</div>'}</div>`;
   const attRows=Object.keys(c.att).sort().reverse().filter(d=>c.att[d][s.id]).slice(0,12).map(d=>row(esc(fd(d)),AL[c.att[d][s.id]][0],AL[c.att[d][s.id]][1])).join('');
   const hwRows=[...c.hw].sort((a,b)=>b.due.localeCompare(a.due)).map(h=>h.sub[s.id]?row(esc(h.title)+' <span class="m">· due '+esc(fd(h.due))+'</span>',HL[h.sub[s.id]][0],HL[h.sub[s.id]][1]):row(esc(h.title)+' <span class="m">· due '+esc(fd(h.due))+'</span>','Not marked yet')).join('');
-  const csRows=c.comps.map(p=>row(esc(p.name),(csGet(c,p.id,s.id)??'—')+' / '+p.max)).join('')+row('<b>Total</b>',(k.n?k.t:'—')+' / '+k.full,'#d6dde8');
+  const csRows=c.comps.map(p=>row(esc(tr(p.name)),(csGet(c,p.id,s.id)??'—')+' / '+p.max)).join('')+row('<b>Total</b>',(k.n?k.t:'—')+' / '+k.full,'#d6dde8');
   const exRows=c.grades.map(g=>{const v=g.scores[s.id];return row(esc(g.title)+' <span class="m">· '+esc(fd(g.date))+'</span>',v!==undefined&&v!==''?v+' / '+g.max:'—')}).join('');
   const skRows=SKILLS.map(n=>row(n,s.skills[n]?'★'.repeat(s.skills[n])+'☆'.repeat(5-s.skills[n]):'—','#FFB547')).join('');
-  const words=JSON.stringify((c.vocab||[]).map(w=>({w:w.w,m:w.m,e:w.e||''}))).replace(/</g,'\\u003c');
+
   const stat=(v,l)=>`<div class="s"><b>${v}</b><span>${l}</span></div>`;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(s.name)} – ${esc(c.name)}</title><style>
 *{box-sizing:border-box}body{margin:0;background:#090B18;color:#F5F5FF;font:15px/1.5 system-ui,-apple-system,Roboto,sans-serif;padding:16px;max-width:560px;margin:auto}
@@ -521,17 +525,17 @@ h1{margin:0;font-size:22px}h2{font-size:16px;margin:22px 0 8px}.m{color:#9295B0;
 .g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.s{background:#15172B;border:1px solid #282A45;border-radius:16px;padding:10px;text-align:center}.s b{display:block;font-size:20px;color:#A78BFA}.s span{font-size:12px;color:#9295B0}
 .fc{background:#15172B;border:1px solid #7657F6;border-radius:18px;padding:30px 12px;text-align:center;cursor:pointer}button{font:inherit;background:#7657F6;color:#fff;border:0;border-radius:12px;padding:10px 16px;margin:10px 8px 0 0}
 body{background:#0b0d10;color:#eef1f6}.hd{background:linear-gradient(135deg,#374150,#1a1f26)}.c,.s,.fc{background:#161a20;border-color:#394451}.m,.s span{color:#98a2b1}.s b,#fm{color:#d6dde8!important}button{background:linear-gradient(135deg,#f4f7fb,#aeb9c8);color:#0b0d10}
-</style></head><body><div class="hd"><div class="m" style="color:#ffffffb8" dir="auto">${esc(c.name)}${c.level?' · '+esc(c.level):''}</div><h1 dir="auto">${esc(s.name)}</h1><div class="m" style="color:#ffffffb8">${s.cefr?'CEFR level: <b>'+esc(s.cefr.level)+'</b> · ':''}Updated ${esc(fd(todayISO()))}</div></div>
+textarea{display:block;min-height:124px;padding:14px;resize:vertical;background:#10151c;color:#f2f5fa;border:1px solid #566273;border-radius:14px;font:16px/1.7 system-ui;outline-offset:2px}textarea:focus{outline:2px solid #bccce1}input[type=file]{margin:14px 0;display:block}input::file-selector-button{border:none;background:#343f50;color:white;border-radius:10px;padding:10px}button[data-answer]{width:100%;margin:0;font-weight:750}button:disabled{opacity:.62}.success{padding:12px;background:#17332a;color:#a8f1ce;border-radius:12px;animation:fadeout .5s 2.3s forwards}@keyframes fadeout{to{opacity:0}}.dues{display:grid;gap:7px;margin:14px 0;padding:16px;border:1px solid #495563;background:#191f27;border-radius:16px}.dues b,h2{font-size:18px;font-weight:800}</style></head><body><div class="hd"><div class="m" style="color:#ffffffb8" dir="auto">${esc(c.name)}${c.level?' · '+esc(c.level):''}</div><h1 dir="auto">${esc(s.name)}</h1><div class="m" style="color:#ffffffb8">${s.cefr?'CEFR level: <b>'+esc(s.cefr.level)+'</b> · ':''}Updated ${esc(fd(todayISO()))}</div></div>
 <div class="g">${stat(at.pct!==null?at.pct+'%':'—','Attendance')}${stat(hw.pct!==null?hw.pct+'%':'—','Homework')}${stat(f!==null?f+'% '+letter(f):'—','Overall')}</div>
 ${plusStudent(c,s)}${sec('Course scores',csRows)}${sec('Class exams',exRows)}${sec('Recent attendance',attRows)}${sec('Skills',skRows)}${s.comment?sec('Teacher comment','<div style="padding:8px 0" dir="auto">'+esc(s.comment)+'</div>'):''}
-<h2>Vocabulary review</h2><div class="fc" id="card"><div id="fw" style="font-size:26px;font-weight:700" dir="auto"></div><div id="fm" style="margin-top:12px;color:#A78BFA;font-size:18px" dir="auto"></div><div id="fe" class="m" style="margin-top:8px" dir="auto"></div></div><div class="m" id="fc" style="margin-top:8px"></div><button id="nx">Next</button><button id="sf" style="background:#1C1F36">Shuffle</button>
+
 <p class="m" style="margin-top:24px">This page was prepared by your teacher and shows only your own information. Ask your teacher for an updated copy when you need one.</p>
-<script>const W=${words};let i=0,sh=false;const $=id=>document.getElementById(id);function draw(){if(!W.length){$('fw').textContent='No words yet';return}const w=W[i];$('fw').textContent=w.w;$('fm').textContent=sh?w.m:'Tap the card to see the meaning';$('fe').textContent=sh&&w.e?'\u201c'+w.e+'\u201d':'';$('fc').textContent=(i+1)+' / '+W.length}$('card').onclick=()=>{sh=!sh;draw()};$('nx').onclick=()=>{if(W.length){i=(i+1)%W.length;sh=false;draw()}};$('sf').onclick=()=>{W.sort(()=>Math.random()-.5);i=0;sh=false;draw()};draw()<\/script></body></html>`}
+${faMode()?`<script>const labels=${JSON.stringify(labels)};${tr.toString()} ${translateUI.toString()} document.documentElement.lang='fa';document.documentElement.dir='rtl';translateUI(document.body);<\/script>`:''}</body></html>`}
 /* ---------- student login panel: encrypted per-student page published to Firestore ---------- */
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
 const rnd=(n,al)=>[...crypto.getRandomValues(new Uint32Array(n))].map(x=>al[x%al.length]).join('');
 const PBASE=()=>lget('classmgr.pbase',location.protocol==='https:'&&location.hostname!=='localhost'?new URL('student.html',location.href).href:'https://OldGuy232-hub.github.io/myclasses-panel-test/www/student.html');
-const portalLink=s=>PBASE()+'#p='+encodeURIComponent(FB.projectId)+'&k='+encodeURIComponent(FB.apiKey)+'&c='+s.portal.code;
+const portalLink=s=>PBASE()+'#p='+encodeURIComponent(FB.projectId)+'&k='+encodeURIComponent(FB.apiKey)+'&c='+s.portal.code+'&lang='+document.documentElement.lang;
 const portalMsg=(s,c)=>'Hi '+s.name+'! Your personal panel for '+c.name+':\n'+portalLink(s)+'\nPIN: '+s.portal.pin+'\nOpen the link and enter your PIN. Please keep it private.';
 async function encPortal(text,pin){const en=new TextEncoder(),salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),km=await crypto.subtle.importKey('raw',en.encode(pin),'PBKDF2',false,['deriveKey']),key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:200000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt']);
   return{salt:b64(salt),iv:b64(iv),ct:b64(new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,en.encode(text))))}}
@@ -539,7 +543,7 @@ async function fbRoot(method,path,body){const t=await fbToken(),r=await fetch('h
   if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error(r.status+' '+m)}return r.json()}
 async function publishPortal(c,s){if(!fbOn())throw new Error('Turn on Cloud sync first');if(!s.portal)s.portal={code:rnd(20,'abcdefghjkmnpqrstuvwxyz23456789'),pin:rnd(12,'0123456789'),created:todayISO()};
   await plusBox(s);const e=await encPortal(panelHtml(c,s),s.portal.pin);await fbRoot('PATCH','/portals/'+s.portal.code,{fields:{owner:{stringValue:AUTH.uid},v:{integerValue:'1'},salt:{stringValue:e.salt},iv:{stringValue:e.iv},ct:{stringValue:e.ct},u:{integerValue:String(Date.now())}}});s.portal.updated=todayISO();save(c)}
-async function unpublishPortal(c,s){if(!s.portal)return;try{await fbRoot('DELETE','/portals/'+s.portal.code)}catch(e){if(!String(e.message).startsWith('404'))throw e}if(s.portal.box)await fbRoot('DELETE','/boxes/'+s.portal.box);delete s.portal;save(c)}
+async function unpublishPortal(c,s){if(!s.portal)return;try{await fbRoot('DELETE','/portals/'+s.portal.code)}catch(e){if(!String(e.message).startsWith('404'))throw e}if(s.portal.box)try{await fbRoot('DELETE','/boxes/'+s.portal.box)}catch(e){if(!String(e.message).startsWith('404'))throw e}delete s.portal;await save(c)}
 const errMsg=e=>e.message==='Failed to fetch'?'No connection to the server':(e.message.startsWith('403')?'Permission denied. Check the Firestore rules for portals.':e.message);
 function openPortal(c,s){
   if(!fbOn()){openSheet(`<h2 style="margin-top:0">Student login panel</h2><p class="mute">Turn on Cloud sync first (More → Cloud sync settings) and add the portal rules in Firebase. Then come back here.</p><button class="btn full" id="px">OK</button>`);$('#px').onclick=closeSheet;return}
@@ -563,10 +567,11 @@ function render(){if(!plusUnlocked)return;
   if(nav.tab==='private')h=nav.pid?vPrivDet():vPriv();
   else if(nav.cid&&(nav.tab==='classes'||nav.tab==='students'||nav.tab==='home')&&nav.sid)h=vStu();
   else if(nav.tab==='classes'&&nav.cid)h=nav.gid?vGrade():nav.hid?vHw():vClass();
-  else h=({home:vHome,schedule:vSchedule,classes:vClasses,students:vStudents,more:vMore,pay:vPay,hwall:vHwAll,bank:vBank,tests:()=>nav.tid?vTest():vTests()}[nav.tab]||vHome)();
+  else h=({home:vHome,schedule:vSchedule,classes:vClasses,students:vStudents,more:vMore,pay:vPay,hwall:vHwAll,settings,fees:()=>'<h1>Class tuition</h1>'+ (S.classes.map(billing).join('')||'<div class="card empty">No classes yet</div>'),tests:()=>nav.tid?vTest():vTests()}[nav.tab]||vHome)();
   h=plusView(h);
-  const key=[nav.tab,nav.cid,nav.ctab,nav.sid,nav.gid,nav.pid,nav.hid,nav.rep,nav.tid].join('|');$('#app').innerHTML='<div class="view'+(key!==lastKey?'':' noanim')+'">'+h+'</div>';if(key!==lastKey)countUp();lastKey=key;
-  $('#nav').innerHTML=[['home','home','Home'],['schedule','cal','Schedule'],['classes','book','Classes'],['students','users','Students'],['more','grid','More']].map(([k,i,l])=>{const on=(['private','pay','hwall','bank','tests'].includes(nav.tab)?'more':nav.tab)===k;return `<button data-a="tab" data-id="${k}" class="${on?'on':''}"><b>${ic(i,22)}</b>${l}</button>`}).join('');
+  const key=[nav.tab,nav.cid,nav.ctab,nav.sid,nav.gid,nav.pid,nav.hid,nav.rep,nav.tid].join('|');$('#app').innerHTML='<div class="view'+(key!==lastKey?'':' noanim')+'">'+h+'</div>';recordGroups();lastKey=key;
+  $('#nav').innerHTML=[['home','home','Home'],['schedule','cal','Schedule'],['classes','book','Classes'],['students','users','Students'],['more','grid','More'],['settings','gear','Settings']].map(([k,i,l])=>{const on=(['private','pay','hwall','fees','tests'].includes(nav.tab)?'more':nav.tab)===k;return `<button data-a="tab" data-id="${k}" class="${on?'on':''}"><b>${ic(i,22)}</b>${l}</button>`}).join('');
+  translateUI($("#app"));translateUI($("#nav"));
   if(_sf){_sf=0;const i=$('[data-a=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
 }
 
@@ -586,30 +591,30 @@ document.addEventListener('click',e=>{
   else if(a==='pubAll')pubAll(c);
   else if(a==='panel')saveFile((s.name.replace(/[\\\/:*?"<>|\s]+/g,'_')||'student')+'_panel.html',panelHtml(c,{...s,portal:null}));
   else if(a==='cefr'){const s2=stu(c,nav.sid),v=el.dataset.v;if(!s2.cefr||s2.cefr.level!==v){s2.cefr={level:v,hist:[...(s2.cefr?s2.cefr.hist:[]),{d:todayISO(),l:v}]};save(c);render()}}
-  else if(a==='editBook')form('Coursebook',[{k:'b',label:'Coursebook title',value:c.plan.book}],v=>{c.plan.book=v.b;save(c);render()});
-  else if(a==='addUnit')form('Add units',[{k:'t',label:'Unit titles, one per line',type:'area'}],v=>{const l=v.t.split('\n').map(s=>s.trim()).filter(Boolean);if(!l.length)return false;l.forEach(t=>c.plan.units.push({id:uid(),t,done:false}));save(c);render()},'Add');
-  else if(a==='unitTog'){const u=c.plan.units.find(x=>x.id===el.dataset.id);u.done=!u.done;save(c);render()}
-  else if(a==='unitDel')confirmBox('Remove this unit?',()=>{c.plan.units=c.plan.units.filter(x=>x.id!==el.dataset.id);save(c);render()});
-  else if(a==='addLesson')form('Log a lesson',[{k:'d',label:'Date',type:'date',value:todayISO()},{k:'obj',label:'Lesson objective'},{k:'cov',label:'What was covered',type:'area'}],v=>{c.plan.log.push({id:uid(),d:v.d||todayISO(),obj:v.obj,cov:v.cov});save(c);render()},'Save');
-  else if(a==='lessonDel')confirmBox('Delete this lesson?',()=>{c.plan.log=c.plan.log.filter(x=>x.id!==el.dataset.id);save(c);render()});
-  else if(a==='addWord')form('New word',[{k:'w',label:'Word'},{k:'m',label:'Meaning'},{k:'e',label:'Example sentence (optional)'},{k:'u',label:'Unit (optional)'}],v=>{if(!v.w)return false;c.vocab.push({id:uid(),w:v.w,m:v.m,e:v.e,u:v.u,d:todayISO()});save(c);render()},'Add');
-  else if(a==='wordDel'){c.vocab=c.vocab.filter(x=>x.id!==el.dataset.id);save(c);render()}
-  else if(a==='vrStart'){if(!c.vocab.length){toast('Add words first');return}_vr={l:[...c.vocab],i:0,s:false};drawVR()}
-  else if(a==='vrflip'){_vr.s=!_vr.s;drawVR()}
-  else if(a==='vrnext'){_vr.i=(_vr.i+1)%_vr.l.length;_vr.s=false;drawVR()}
-  else if(a==='vrprev'){_vr.i=(_vr.i-1+_vr.l.length)%_vr.l.length;_vr.s=false;drawVR()}
-  else if(a==='vrshuf'){_vr.l.sort(()=>Math.random()-.5);_vr.i=0;_vr.s=false;drawVR()}
-  else if(a==='addQ')qForm();
-  else if(a==='editQ')qForm(Q.find(x=>x.id===el.dataset.id));
-  else if(a==='qDel')confirmBox('Delete this question?',()=>{removeQ(el.dataset.id);render()});
-  else if(a==='qsk'){nav.bs=el.dataset.v;render()}
-  else if(a==='qlv'){nav.bl=el.dataset.v;render()}
-  else if(a==='addT')form('New test',[{k:'title',label:'Test title'}],v=>{if(!v.title)return false;if(!Q.some(x=>x.kind==='q')){toast('Add questions first');return false}setTimeout(()=>pickQs(v.title),50)},'Choose questions');
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   else if(a==='openT')go({tab:'tests',tid:el.dataset.id});
   else if(a==='tDel')confirmBox('Delete this test?',()=>{removeQ(el.dataset.id);render()});
   else if(a==='tCopy'){const t=Q.find(x=>x.id===nav.tid),tx=testText(t,el.dataset.k==='1');(navigator.clipboard?navigator.clipboard.writeText(tx):Promise.reject()).then(()=>toast('Copied')).catch(()=>{openSheet(`<textarea style="min-height:260px" readonly>${esc(tx)}</textarea><button class="btn full" style="margin-top:12px" id="cl2">Close</button>`);$('#cl2').onclick=closeSheet})}
   else if(a==='tShare'){const t=Q.find(x=>x.id===nav.tid);saveFile(t.title.replace(/\W+/g,'_')+'.txt',testText(t,true))}
-  else if(a==='notifs')openNotifs();
+  else if(a==='notifs')readAlerts();
   else if(a==='qa'){const v=el.dataset.v;if(v==='class'){addClass();return}withClass(id=>{go({tab:'classes',cid:id,sid:null,gid:null,hid:null,pid:null,rep:false,ctab:v==='att'?'att':v==='hw'?'hw':'stu'});if(v!=='att')setTimeout(()=>{const b=document.querySelector(v==='hw'?'[data-a=addHw]':'[data-a=addStudent]');if(b)b.click()},60)})}
   else if(a==='pickc'){closeSheet();const f=window._wc;window._wc=null;if(f)f(el.dataset.id)}
   else if(a==='sday'){nav.sday=+el.dataset.v;render()}
@@ -633,7 +638,7 @@ document.addEventListener('click',e=>{
   else if(a==='editClass')editClass();
   else if(a==='addStudent')addStudent();
   else if(a==='addExam')addExam();
-  else if(a==='openStu')go({cid:el.dataset.cid,sid:el.dataset.id,gid:null,rep:!!el.dataset.rep});
+  else if(a==='openStu')go({tab:nav.tab==='more'?'students':nav.tab,cid:el.dataset.cid,sid:el.dataset.id,gid:null,rep:!!el.dataset.rep});
   else if(a==='backStu'){if(nav.rep&&nav.ctab==='rep'&&nav.tab!=='students')go({sid:null,rep:false});else if(nav.rep)go({rep:false});else go(nav.tab==='students'?{cid:null,sid:null}:{sid:null,ctab:nav.ctab==='rep'?'rep':'stu'})}
   else if(a==='openRep')go({rep:true});
   else if(a==='copyRep'){const t=reportText(c,s);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>flash('Report copied to clipboard.')).catch(()=>openSheet(`<h2 style="margin-top:0">Report text</h2><textarea style="min-height:260px" readonly>${esc(t)}</textarea><button class="btn full" style="margin-top:12px" id="cl">Close</button>`)||($('#cl').onclick=closeSheet))}
@@ -664,10 +669,10 @@ document.addEventListener('click',e=>{
   else if(a==='editStu')form('Edit student',[{k:'name',label:'Name',value:s.name},{k:'phone',label:'Phone',type:'tel',value:s.phone}],v=>{if(!v.name)return false;s.name=v.name;s.phone=v.phone;save(c);render()});
   else if(a==='editGrade'){const g=c.grades.find(x=>x.id===nav.gid);form('Edit assessment',[{k:'title',label:'Title',value:g.title},{k:'cat',label:'Category',type:'select',options:CATS,value:g.cat},{k:'max',label:'Full marks',type:'number',value:g.max},{k:'weight',label:'Weight',type:'number',value:g.weight},{k:'date',label:'Date',type:'date',value:g.date}],v=>{if(!v.title)return false;Object.assign(g,{title:v.title,cat:v.cat,max:+v.max||g.max,weight:+v.weight||1,date:v.date||g.date});save(c);render()})}
   else if(a==='delStu'&&s.portal)return toast('Turn off the student panel first');
-  else if(a==='delClass'&&c.students.some(x=>x.portal))return toast('Turn off active student panels first');
+
   else if(a==='delStu')confirmBox('Delete this student and all their records?',()=>{const id=nav.sid;c.students=c.students.filter(x=>x.id!==id);Object.values(c.att).forEach(r=>delete r[id]);c.grades.forEach(g=>delete g.scores[id]);Object.values(c.act).forEach(r=>delete r[id]);c.hw.forEach(h=>delete h.sub[id]);save(c);go(nav.tab==='students'?{sid:null,cid:null,rep:false}:{sid:null,rep:false,ctab:'stu'})});
   else if(a==='delGrade')confirmBox('Delete this assessment?',()=>{c.grades=c.grades.filter(g=>g.id!==nav.gid);save(c);go({gid:null,ctab:'grd'})});
-  else if(a==='delClass')confirmBox('Delete the whole class with all students and records?',()=>{const id=c.id;S.classes=S.classes.filter(x=>x.id!==id);removeDoc(id);go({cid:null,tab:'classes'})});
+  else if(a==='delClass')deleteCourse(c);
 });
 document.addEventListener('input',e=>{if(e.target.dataset.a==='search'){nav[e.target.dataset.f||'q']=e.target.value;_sf=1;render()}});
 document.addEventListener('change',e=>{
@@ -681,6 +686,281 @@ document.addEventListener('change',e=>{
 });
 $('#imp').addEventListener('change',e=>{const f=e.target.files[0];if(f)importBackup(f);e.target.value=''});
 setTimeout(()=>{const s=$('#splash');if(s){s.classList.add('hide');setTimeout(()=>s.remove(),600)}},1500);
+const faMode=()=>document.documentElement.lang==='fa';
+function language(code){document.documentElement.lang=code;document.documentElement.dir=code==='fa'?'rtl':'ltr'}
+language(lget('mc.locale','en'));
+function alerts(){return [...S.classes.flatMap(flags).map(x=>[x.c.id,x.s.id,x.w]),...overdueHw().map(x=>[x.c.id,x.h.id,x.h.due,x.m]),...P.flatMap(p=>p.sessions.filter(x=>!x.paid&&+x.fee).map(x=>[p.id,x.id,x.d,x.fee]))].map(x=>JSON.stringify(x))}
+function unread(){const seen=new Set(lget('mc.seen',[])),now=alerts();if(seen.size)lset('mc.seen',now.filter(x=>seen.has(x)));return now.some(x=>!seen.has(x))}
+function readAlerts(){lset('mc.seen',alerts());$('.bell i')?.remove();openNotifs()}
+const feePaid=s=>s.paidTotal??(s.ledger||[]).reduce((n,x)=>n+(x.amount<0?-x.amount:0),0);
+function feeInfo(c,s){const p=feePaid(s),due=c.tuition-p;return `<div class="dues"><b>${faMode()?'شهریه':'Tuition'} · ${money(c.tuition)}</b><span style="color:${due<=0?'#84deb3':p?'#efc780':'#f79797'}">${faMode()?(due<=0?'تسویه کامل':p?'پرداخت بخشی':'پرداخت نشده'):(due<=0?'Paid in full':p?'Partially paid':'Unpaid')}</span><div>${faMode()?'پرداختی':'Paid'}: ${money(p)} · ${due<0?(faMode()?'بستانکار':'Credit'):(faMode()?'مانده':'Balance')}: ${money(Math.abs(due))}</div></div>`}
+function billing(c){return `<div class="card"><div class="li"><div class="t"><strong>${esc(c.name)}</strong><p>${c.tuition?money(c.tuition):'—'}</p></div>${plusBtn('price','Class tuition',c.id)}</div></div>`+(c.tuition?c.students.map(s=>`<section class="card"><div class="row"><b class="sp">${esc(s.name)}</b>${plusBtn('paid','Update payment',c.id+'|'+s.id)}</div>${feeInfo(c,s)}</section>`).join(''):'')}
+function editPayment(key,amount){const [cid,sid]=key.split('|'),c=S.classes.find(x=>x.id===cid),s=c?.students.find(x=>x.id===sid);if(!c||sid&&!s)return;
+ form(s?'Update payment':'Class tuition',[plusField('n',s?'Total paid so far':'Amount per student','number',String(s?feePaid(s):c.tuition??''))],v=>{const n=Number(v.n);if(!v.n||!Number.isSafeInteger(n)||n<0||(!s&&!n)){toast('Invalid amount');return false}
+ if(s){const prev=feePaid(s);s.paidTotal=n;(s.paymentChanges??=[]).push({d:todayISO(),prev,n})}else c.tuition=n;
+ save(c);render();if(c.students.some(x=>x.portal&&(!s||x===s)))plusSend(c,s);else toast('Saved')})}
+function settings(){return `<h1>Settings</h1><section class="card"><div class="row"><b class="sp">Language</b><div class="seg"><button data-lang="fa" class="${faMode()?'on':''}">فارسی</button><button data-lang="en" class="${!faMode()?'on':''}">English</button></div></div></section>`+settingsBody()+`<h2>Security</h2><div class="card">${plusBtn('lock','Lock / roles')}<div class="mute">Locking turns off automatic access.</div></div>`}
+document.addEventListener('click',e=>{const l=e.target.closest('[data-lang]')?.dataset.lang;if(l){language(l);lset('mc.locale',l);render()}});
+function deleteCourse(c){const active=c.students.filter(s=>s.portal);if(active.length&&!fbOn())return toast('Connect cloud before deleting active panels');confirmBox(c.name+' · '+(faMode()?'کلاس، سوابق و دسترسی پنل شاگردان حذف شود؟':'Permanently remove class, records and active student links?'),async()=>{if(c.removing)return;Object.defineProperty(c,'removing',{value:true,configurable:true});try{await plusJobs;for(const s of active)await unpublishPortal(c,s);S.classes=S.classes.filter(x=>x.id!==c.id);await removeDoc(c.id);stack=[];Object.assign(nav,{tab:'classes',cid:null,sid:null,hid:null,gid:null,ctab:'att'});render();toast('Class deleted')}catch{toast('Panel removal failed. Class kept.')}finally{delete c.removing}})}
+function recordGroups(){const root=$('.view');if(!root?.querySelector('[data-a="editStu"]'))return;
+ const last=root.querySelector('[data-a="delStu"]'),start=root.querySelector('[data-a="panel"]');if(!last||!start)return;
+ const sections=[[start,'Student panel'],[Array.from(root.children).find(x=>x.tagName==='H2'&&x.textContent==='Course scores'),'Learning & skills'],[root.querySelector('[data-a="addNote"]').parentElement,'Notes'],[Array.from(root.querySelectorAll('h2')).find(x=>x.textContent==='Grades'),'Grades'],[last,'Manage student']];
+ for(let i=0;i<sections.length;i++){let [node,label]=sections[i];if(node?.parentElement!==root)continue;const end=sections[i+1]?.[0]||last.nextSibling,box=document.createElement('details');box.className='card group';box.innerHTML='<summary>'+label+'</summary>';root.insertBefore(box,node);while(node&&node!==end){let n=node.nextSibling;box.append(node);node=n}}
+}
+const labels=Object.fromEntries(`☁️ Cloud sync is off. Tap "Cloud sync settings" to turn it on.|☁️ همگام‌سازی خاموش است. برای فعال‌سازی وارد تنظیمات ابری شوید.
+Cloud sync|همگام‌سازی ابری
+Cloud sync setup|تنظیمات ابری
+Weekly timetable of classes and private lessons|برنامه هفتگی کلاس‌ها و جلسات خصوصی
+Weekly overview|نمای هفتگی
+Absences|غیبت‌ها
+Final|نمره نهایی
+Homework done|تکالیف انجام‌شده
+Class activity|فعالیت کلاسی
+Oral exam|آزمون شفاهی
+Written exam|آزمون کتبی
+Midterm exam|میان‌ترم
+Skills (tap to rate 1–5)|مهارت‌ها (برای امتیاز ۱ تا ۵ لمس کنید)
+No notes yet|هنوز یادداشتی ندارید
+Goal|هدف
+Learning goal|هدف یادگیری
+Learning goal (optional)|هدف یادگیری (اختیاری)
+Session date|تاریخ جلسه
+Sessions|جلسات
+Present|حاضر
+Absent|غایب
+Late|تأخیر
+History|سوابق
+Mark all present|ثبت حضور همه
+No students found|شاگردی پیدا نشد
+Add students first|ابتدا شاگرد اضافه کنید
++ New student|+ شاگرد جدید
+New student|شاگرد جدید
+Edit class|ویرایش کلاس
+Edit student|ویرایش شاگرد
+Edit details|ویرایش جزئیات
+Choose a class|انتخاب کلاس
+Course scoring|نمره‌دهی دوره
+Grade|نمره
+Grade distribution|توزیع نمرات
++ New class exam|+ آزمون جدید کلاس
+No assessments yet|هنوز ارزیابی ندارید
+Report card|کارنامه
+Report text|متن کارنامه
+Copy report as text|کپی متن کارنامه
+All scores|همه نمره‌ها
+Highest|بیشترین
+Lowest|کمترین
+Class average|میانگین کلاس
+Avg. attendance|میانگین حضور
+By student|به تفکیک شاگرد
+Export class report (CSV)|خروجی گزارش کلاس (CSV)
+Fill from class activity ratings|ثبت از روی امتیازات فعالیت کلاسی
+In progress|در حال برگزاری
+Next up|جلسه بعدی
+Done|انجام شد
+All done|همه انجام شدند
+Delete|حذف
+Private lesson fees|هزینه جلسات خصوصی
+Payment history|سوابق پرداخت
+Total received|مجموع دریافتی
+This month|این ماه
+Hours taught|ساعات تدریس
+Received this month|دریافتی این ماه
+Paid sessions since the 1st|جلسات پرداخت‌شده از ابتدای ماه
+Pending|در انتظار پرداخت
+Unpaid|پرداخت نشده
+Mark all as paid|تسویه همه
+No sessions logged yet|جلسه‌ای ثبت نشده
+No private students yet|شاگرد خصوصی ندارید
++ Log session|+ ثبت جلسه
+Delete private student|حذف شاگرد خصوصی
+No tests yet|آزمونی ثبت نشده
+Link|لینک
+Copy message for the student|کپی پیام برای شاگرد
+Copy all messages|کپی همه پیام‌ها
+Create and publish|ایجاد و انتشار
+Publish all student panels|انتشار پنل همه شاگردان
+Update panel now|به‌روزرسانی پنل
+Turn off this panel|غیرفعال‌کردن پنل
+New PIN|کد جدید
+Sign in|ورود
+Sign out|خروج
+Create account|ایجاد حساب
+Email|ایمیل
+Sync now|همگام‌سازی
+Check receipts|بررسی رسیدها
+Update active panels|به‌روزرسانی پنل‌های فعال
+Pick a student|انتخاب یک شاگرد
+Unpaid private lessons|جلسات خصوصی پرداخت‌نشده
+Panel removal failed. Class kept.|حذف پنل کامل نشد؛ کلاس حفظ شد.
+Connect cloud before deleting active panels|برای حذف پنل‌های فعال به فضای ابری متصل شوید
+Cloud off · publish again after connecting|ارتباط ابری قطع است؛ پس از اتصال دوباره منتشر کنید
+Teacher timeline · private|سوابق خصوصی معلم
+One session only|فقط یک جلسه
+Original date|تاریخ اصلی
+New date · blank cancels|تاریخ جدید · خالی برای لغو جلسه
+New start|شروع جدید
+New end|پایان جدید
+Home|خانه
+Schedule|برنامه
+Classes|کلاس‌ها
+Students|شاگردان
+More|بیشتر
+Settings|تنظیمات
+Language|زبان
+Security|امنیت
+Lock / roles|قفل و انتخاب نقش
+Locking turns off automatic access.|با قفل کردن، ورود خودکار غیرفعال می‌شود.
+Welcome|خوش آمدید
+Choose your workspace|نقش خود را انتخاب کنید
+Teacher|معلم
+Student|شاگرد
+Device password|رمز دستگاه
+Set a teacher password for this device (8+ characters). No password recovery.|رمز معلم را تعیین کنید (حداقل ۸ کاراکتر). امکان بازیابی رمز وجود ندارد.
+Keep me signed in on this device|در این دستگاه وارد بمانم
+Repeat password|تکرار رمز
+Set password and continue|ثبت رمز و ادامه
+Unlock|ورود
+Personal panel link|لینک پنل شخصی
+Paste your teacher’s link|لینک معلم را وارد کنید
+Continue|ادامه
+Incorrect password|رمز اشتباه است
+Check the password and confirmation.|رمز و تکرار آن را بررسی کنید.
+Display name|نام نمایشی
+Shown in your greeting|در پیام خوش‌آمدگویی نمایش داده می‌شود
+Calendar|تقویم
+Date format across the app|قالب تاریخ در برنامه
+Gregorian|میلادی
+Shamsi|شمسی
+Backup and sync|پشتیبان‌گیری و همگام‌سازی
+Download backup|دانلود نسخه پشتیبان
+Restore backup|بازیابی نسخه پشتیبان
+☁️ Cloud sync settings|☁️ تنظیمات همگام‌سازی ابری
+Good morning|صبح بخیر
+Good afternoon|عصر بخیر
+Good evening|شب بخیر
+Today's schedule|برنامه امروز
+See all|مشاهده همه
+No sessions today 🎉|امروز جلسه‌ای ندارید 🎉
+No classes yet|هنوز کلاسی ثبت نشده
+No students yet|هنوز شاگردی ثبت نشده
+Total students|کل شاگردان
+Total classes|کل کلاس‌ها
+Today|امروز
+Create class|ساخت کلاس
+Add student|افزودن شاگرد
+Attendance|حضور و غیاب
+Homework|تکالیف
+Notifications|اعلان‌ها
+Private lessons|کلاس خصوصی
+Payments|پرداخت‌ها
+Received and pending fees|مبالغ دریافتی و معوق
+All assignments across classes|تکالیف همه کلاس‌ها
+Class tuition|شهریه کلاس
+Tuition|شهریه
+Update payment|ثبت پرداخت
+Total paid so far|مجموع پرداختی تا این لحظه
+Amount per student|مبلغ برای هر شاگرد
+Invalid amount|مبلغ معتبر نیست
+Saved|ذخیره شد
+Tests|آزمون‌ها
+Needs attention|نیاز به پیگیری
+Everyone is on track ✅|همه در مسیر درست هستند ✅
+You're all caught up 🎉|اعلان جدیدی ندارید 🎉
+Close|بستن
+New|جدید
+All|همه
+Search classes…|جستجوی کلاس…
+Search students…|جستجوی شاگرد…
+Score|نمره
+Activity|فعالیت
+Scores|نمرات
+Exams|امتحانات
+Report|گزارش
+Edit|ویرایش
+Change session|تغییر جلسه
+Teaching mode|حالت تدریس
+Publish updates|انتشار تغییرات
+Session changes|تغییرات جلسات
+No changes|بدون تغییر
+Delete class|حذف کلاس
+Class deleted|کلاس حذف شد
+Yes, delete|بله، حذف شود
+Cancel|لغو
+Save|ذخیره
+New class|کلاس جدید
+Class name|نام کلاس
+Level|سطح
+Level (e.g. B1)|سطح (مثلاً B1)
+Start time|ساعت شروع
+End time|ساعت پایان
+Class days|روزهای کلاس
+Student name|نام شاگرد
+Phone (optional)|تلفن (اختیاری)
+Your name|نام شما
+Student record|پرونده شاگرد
+Student panel|پنل شاگرد
+Learning & skills|یادگیری و مهارت‌ها
+Manage student|مدیریت شاگرد
+Notes|یادداشت‌ها
+Grades|نمرات
+Delete student|حذف شاگرد
+View report card|مشاهده کارنامه
+Share student panel|اشتراک پنل شاگرد
+Student login panel|ورود شاگرد به پنل
+Course scores|نمرات دوره
+CEFR level|سطح CEFR
+Skills|مهارت‌ها
+Speaking|مکالمه
+Listening|شنیداری
+Reading|خواندن
+Writing|نوشتن
+Vocabulary|دایره لغات
+Grammar|دستور زبان
+No grades yet|هنوز نمره‌ای ثبت نشده
+Private note|یادداشت خصوصی
+Shared note|یادداشت مشترک
+Publish|انتشار
+Shared notes|یادداشت‌های مشترک
+No notes|بدون یادداشت
+Teacher timeline · private|سوابق خصوصی معلم
+Session updates|تغییرات جلسه
+No homework yet|هنوز تکلیفی ثبت نشده
++ New homework|+ تکلیف جدید
+New homework|تکلیف جدید
+Details (optional)|جزئیات (اختیاری)
+Due date|تاریخ تحویل
+Title|عنوان
+Date|تاریخ
+Note|یادداشت
+Name|نام
+Phone|تلفن
+Payment|پرداخت
+Fee|هزینه
+Details|جزئیات
++ Add|+ افزودن
++ Add student|+ افزودن شاگرد
+Overall|کل
+Class exams|امتحانات کلاس
+Recent attendance|حضور اخیر
+Teacher comment|نظر معلم
+Teacher feedback|بازخورد معلم
+Nothing yet|هنوز موردی نیست
+Homework · open to notify your teacher|تکالیف · برای اطلاع معلم باز کنید
+Your answer|پاسخ خود را اینجا بنویسید…
+Submit once · max 400 KB|ارسال یک‌باره · حداکثر ۴۰۰ کیلوبایت
+This page was prepared by your teacher and shows only your own information. Ask your teacher for an updated copy when you need one.|این صفحه فقط اطلاعات شما را نشان می‌دهد. برای به‌روزرسانی از معلم خود درخواست کنید.
+Total|مجموع
+Sunday|یکشنبه
+Monday|دوشنبه
+Tuesday|سه‌شنبه
+Wednesday|چهارشنبه
+Thursday|پنجشنبه
+Friday|جمعه
+Saturday|شنبه`.split('\n').map(x=>x.split('|')));
+function tr(v){if(document.documentElement.lang!=='fa'||typeof v!=='string')return v;const k=v.trim();if(Object.hasOwn(labels,k))return v.replace(k,labels[k]);return v.replace(/^Updated /,'به‌روزرسانی ').replace(/^Progress · (\d+) completed/,'پیشرفت · $1 مورد انجام شده').replace(/ · Not graded/g,' · بررسی نشده').replace(/ · Overdue/g,' · مهلت گذشته').replace(/^(Good morning|Good afternoon|Good evening|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)(?=,| ·)/,x=>labels[x]).replace(/^(‹ )?(More|Classes|Students|Tests)$/,(m,a,b)=>(a?'› ':'')+labels[b]).replace(/^(\d+) students?$/,'$1 شاگرد')}
+function translateUI(root){if(!root||document.documentElement.lang!=='fa')return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){if(n.parentElement.closest('script,style,option,textarea,[dir=auto],.av'))continue;const s=tr(n.data);if(s!==n.data)n.data=s}root.querySelectorAll('[placeholder]').forEach(x=>x.placeholder=tr(x.placeholder))}
+
 plusGate();
 </script>
 </body>
