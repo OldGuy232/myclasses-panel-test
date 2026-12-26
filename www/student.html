@@ -27,14 +27,14 @@ p{color:var(--mute)}
 </style>
 </head>
 <body>
-<div id="login"><div class="box"><div class="ic">Aa</div><h1>My Classes</h1><p>Enter your PIN to open your personal panel.</p>
-<input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="••••••" aria-label="PIN"><button class="btn" id="go">Open my panel</button><div id="msg" role="alert"></div></div></div>
-<div style="position:fixed;top:0;left:0;right:0;z-index:2;background:var(--card);padding:6px;font-size:12px"><a href="index.html" style="color:white">‹ Roles</a> · <a href="#" onclick="openPanel();return false" style="color:var(--acc)">Refresh</a> · <span id="status"></span></div>
+<div id="login"><div class="box"><img src="mc.png" alt="MC" width="82" style="border-radius:20px"><h1>My Classes</h1><p>Enter your PIN to open your personal panel.</p>
+<input type="password" id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="••••••" aria-label="PIN"><button class="btn" id="go">Open my panel</button><div id="msg" role="alert"></div></div></div>
+<div style="position:fixed;top:0;left:0;right:0;z-index:2;background:var(--card);padding:6px;font-size:12px"><a href="#" onclick="studentBack();return false" style="color:white">‹ Back</a> · <a href="#" onclick="openPanel();return false" style="color:var(--acc)">Refresh</a> · <span id="status"></span></div>
 <iframe style="top:36px;height:calc(100% - 36px)" id="fr" sandbox="allow-scripts" hidden title="Your panel"></iframe>
 <script>
 const currLang=new URLSearchParams(location.hash.slice(1)).get('lang')||JSON.parse(localStorage.getItem('mc.locale')||'"en"');
 const localText=t=>currLang==='fa'?({'Open my panel':'ورود به پنل','Opening…':'در حال ورود…','Connected':'متصل','Read receipt pending · retrying':'تلاش مجدد برای ارسال رسید','Enter your PIN.':'رمز پنل را وارد کنید.','Wrong PIN. Please try again.':'رمز اشتباه است. دوباره تلاش کنید.','This link is incomplete. Ask your teacher for a new link.':'لینک ناقص است. از معلم لینک جدید بگیرید.','This panel was not found. Ask your teacher for a new link.':'پنل پیدا نشد. از معلم لینک جدید بگیرید.'}[t]||t):t;
-if(currLang==='fa'){document.documentElement.lang='fa';document.documentElement.dir='rtl';document.querySelector('#login p').textContent='برای مشاهده پنل شخصی کد ورودتان را وارد کنید.';document.querySelector('#go').textContent=localText('Open my panel');const links=document.querySelectorAll('a');links[0].textContent='نقش‌ها';links[1].textContent='تازه‌سازی'}
+if(currLang==='fa'){document.documentElement.lang='fa';document.documentElement.dir='rtl';document.querySelector('#login p').textContent='برای مشاهده پنل شخصی کد ورودتان را وارد کنید.';document.querySelector('#go').textContent=localText('Open my panel');const links=document.querySelectorAll('a');links[0].textContent='بازگشت';links[1].textContent='تازه‌سازی'}
 
 const q=new URLSearchParams(location.hash.slice(1)),P=q.get('p'),K=q.get('k'),C=q.get('c'),$=id=>document.getElementById(id);
 const root='https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(P)+'/databases/(default)/documents/';
@@ -71,6 +71,13 @@ window.addEventListener('message',async e=>{
 });
 window.addEventListener('online',flush);setInterval(()=>{if(active&&navigator.onLine)flush()},20000);
 const u8=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0)),msg=t=>{$('msg').textContent=localText(t)};
+function studentBack(){
+ if(active){location.reload();return}
+ if(window.Capacitor?.isNativePlatform?.())return Capacitor.Plugins.App.exitApp();
+ if(history.length>1)history.back();else location.replace('about:blank');
+}
+window.Capacitor?.Plugins?.App?.addListener('backButton',studentBack);
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 async function openPanel(){
   const pin=$('pin').value.trim();msg('');
   if(!P||!K||!C){msg('This link is incomplete. Ask your teacher for a new link.');return}

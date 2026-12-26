@@ -111,6 +111,11 @@ h1{font-size:22px;letter-spacing:-.01em}
 .btn::after{pointer-events:none}
 @media(prefers-reduced-motion:reduce){body::before,.btn::after{animation:none}}
 </style>
+<style>
+.mcBrand{display:block;width:108px;height:108px;margin:0 auto 18px;border-radius:26%;box-shadow:0 12px 36px #0008}
+.mcHome{text-align:center;padding:clamp(22px,6vw,48px);background:radial-gradient(ellipse at top,#394453,#141921 75%);border:1px solid #657182;border-radius:28px;margin:4vh auto;max-width:520px}
+.mcHome small{letter-spacing:3px;color:#c3ccda}.mcHome p{line-height:1.8;color:#ced7e4}.mcHome button,#account button{margin-top:12px}.mcBack,#gateBack{min-height:42px;color:#d8e4f2}#roleGate [hidden]{display:none!important}#gateMsg{overflow-wrap:anywhere}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -120,6 +125,8 @@ h1{font-size:22px;letter-spacing:-.01em}
 <div id="toast"></div>
 <div id="splash"><div class="sp-in"><svg class="sp-ic" viewBox="0 0 512 512"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#151b23"/><stop offset=".5" stop-color="#414b59"/><stop offset="1" stop-color="#8491a2"/></linearGradient><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs><rect width="512" height="512" rx="115" fill="url(#g1)"/><rect x="100" y="140" width="300" height="215" rx="70" fill="#fff"/><path d="M140 330v92l88-74z" fill="#fff"/><text x="250" y="288" text-anchor="middle" font-family="system-ui,Arial,sans-serif" font-weight="900" font-size="150" fill="#253040">Aa</text><path d="M392 92l14 42 42 14-42 14-14 42-14-42-42-14 42-14z" fill="url(#g2)"/><circle cx="448" cy="262" r="11" fill="#f5a623"/></svg><div class="sp-t">My Classes</div><div class="sp-s">TEACH · TRACK · INSPIRE</div></div></div>
 <div id="sheet"><div class="in" id="sin"></div></div>
+<script src="firebase-config.js"></script>
+<script src="access.js"></script>
 <script src="panel.js"></script>
 <script src="features.js"></script>
 <script>
@@ -175,9 +182,9 @@ async function init(){
 const HAS_CLAUDE=()=>typeof claude!=='undefined'&&claude&&typeof claude.use==='function';
 function lget(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function lset(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-let FB=Object.assign({apiKey:'',projectId:''},lget('classmgr.fb',{})),AUTH=lget('classmgr.auth',null),T=lget('classmgr.del',[]),lastSync=lget('classmgr.last',null),syncing=false,syncTimer=null,syncMsg='';
+let FB=Object.freeze({...window.mcProject}),AUTH=null,T=lget('classmgr.del',[]),lastSync=lget('classmgr.last',null),syncing=false,syncTimer=null,syncMsg='';
 const fbReady=()=>!HAS_CLAUDE()&&!!FB.apiKey&&!!FB.projectId;
-const fbOn=()=>fbReady()&&!!AUTH&&!!AUTH.refresh;
+const fbOn=()=>plusUnlocked&&fbReady()&&!!AUTH&&!!AUTH.refresh;
 function tomb(k,id){T=T.filter(t=>!(t.k===k&&t.id===id));T.push({k,id,u:Date.now()});lset('classmgr.del',T)}
 function scheduleSync(){if(!fbOn())return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncNow(false),2500)}
 function syncText(){if(syncMsg)return syncMsg;if(!fbOn())return '☁️ Cloud sync is off. Tap "Cloud sync settings" to turn it on.';return '☁️ Cloud sync on · '+AUTH.email+(lastSync?' · last synced '+new Date(lastSync).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'')}
@@ -187,11 +194,11 @@ function authMsg(m){m=String(m||'');return m.includes('EMAIL_EXISTS')?'This emai
 async function fbAuth(kind,email,password){
   const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+(kind==='up'?'signUp':'signInWithPassword')+'?key='+encodeURIComponent(FB.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password,returnSecureToken:true})});
   const j=await r.json();if(!r.ok)throw new Error(authMsg(j.error&&j.error.message));
-  AUTH={email,uid:j.localId,refresh:j.refreshToken,id:j.idToken,exp:Date.now()+(+j.expiresIn-60)*1000};lset('classmgr.auth',AUTH)}
+  AUTH={email,uid:j.localId,refresh:j.refreshToken,id:j.idToken,exp:Date.now()+(+j.expiresIn-60)*1000};}
 async function fbToken(){if(AUTH.id&&Date.now()<AUTH.exp)return AUTH.id;
   const r=await fetch('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(FB.apiKey),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(AUTH.refresh)});
   const j=await r.json();if(!r.ok)throw new Error('Session expired. Please sign in again.');
-  AUTH.id=j.id_token;AUTH.refresh=j.refresh_token;AUTH.exp=Date.now()+(+j.expires_in-60)*1000;lset('classmgr.auth',AUTH);return AUTH.id}
+  AUTH.id=j.id_token;AUTH.refresh=j.refresh_token;AUTH.exp=Date.now()+(+j.expires_in-60)*1000;return AUTH.id}
 async function fbReq(method,path,body){const t=await fbToken();
   const r=await fetch('https://firestore.googleapis.com/v1/projects/'+FB.projectId+'/databases/(default)/documents/users/'+AUTH.uid+path,{method,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
   if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error(r.status+' '+m)}return r.json()}
@@ -217,9 +224,9 @@ async function syncNow(manual){
   }catch(e){setSync('Sync failed: '+(e.message==='Failed to fetch'?'no internet connection':e.message))}
   finally{syncing=false}
 }
-function openCloud(){
+function openCloud(){if(!fbOn())return;
   if(fbOn()){openSheet(`<h2 style="margin-top:0">Cloud sync</h2><p class="mute">Signed in as <b>${esc(AUTH.email)}</b>. Your data syncs automatically between every device where you sign in with this account.</p><button class="btn full" id="cs">Sync now</button><button class="btn red full sm" style="margin-top:10px" id="co">Sign out</button><button class="btn ghost full sm" style="margin-top:10px" id="cx">Close</button>`);
-    $('#cs').onclick=()=>{closeSheet();syncNow(true)};$('#co').onclick=()=>{AUTH=null;lset('classmgr.auth',null);closeSheet();render()};$('#cx').onclick=closeSheet;return}
+    $('#cs').onclick=()=>{closeSheet();syncNow(true)};$('#co').onclick=leaveTeacher;$('#cx').onclick=closeSheet;return}
   openSheet(`<h2 style="margin-top:0">Cloud sync setup</h2><div class="mute">Create your free Firebase project first (see FIREBASE-FA.md), then enter its details here. Use the same email on every device.</div><label>Firebase API key</label><input id="fk" value="${esc(FB.apiKey)}" autocapitalize="off" autocomplete="off"><label>Firebase project ID</label><input id="fp" value="${esc(FB.projectId)}" autocapitalize="off" autocomplete="off"><label>Email</label><input id="fe" type="email" value="${esc(AUTH&&AUTH.email||'')}"><label>Password (min. 6 characters)</label><input id="fw" type="password"><div class="mute" id="fm" style="margin-top:8px;color:var(--no)"></div><div class="row" style="margin-top:14px"><button class="btn sp" id="fi">Sign in</button><button class="btn ghost sp" id="fu">Create account</button></div><button class="btn ghost full sm" style="margin-top:10px" id="cx">Cancel</button>`);
   const doAuth=async kind=>{FB={apiKey:$('#fk').value.trim(),projectId:$('#fp').value.trim()};lset('classmgr.fb',FB);const em=$('#fe').value.trim(),pw=$('#fw').value;
     if(!FB.apiKey||!FB.projectId||!em||!pw){$('#fm').textContent='Please fill in all fields.';return}
@@ -273,7 +280,7 @@ function go(o){const b=snapNav();Object.assign(nav,o);if(JSON.stringify(b)!==JSO
 function goBack(){if($('#sheet2').classList.contains('show')){closeSheet2();return true}if($('#sheet').classList.contains('show')){closeSheet();return true}
   if(stack.length){Object.assign(nav,stack.pop());render();window.scrollTo(0,0);return true}
   if(nav.tab!=='home'||nav.cid){Object.assign(nav,{tab:'home',cid:null,sid:null,gid:null,pid:null,hid:null,rep:false,ctab:'att'});render();return true}return false}
-function onBack(){if(goBack())return;const n=Date.now();if(n-lastBack<2000){try{Capacitor.Plugins.App.exitApp()}catch(e){}}else{lastBack=n;toast('Press back again to exit')}}
+function onBack(){if(!plusUnlocked){if($('#gateBack'))location.reload();else if(NATIVE)Capacitor.Plugins.App.exitApp();return}if(goBack())return;const n=Date.now();if(n-lastBack<2000){try{Capacitor.Plugins.App.exitApp()}catch(e){}}else{lastBack=n;toast('Press back again to exit')}}
 if(NATIVE){try{Capacitor.Plugins.App.addListener('backButton',onBack)}catch(e){}}
 const pctChip=(p,good=75)=>p===null?'–':`<span class="chip ${p>=good?'ok':'no'}">${p}%</span>`;
 
@@ -434,6 +441,7 @@ function openNotifs(){const fl=S.classes.flatMap(flags),od=overdueHw(),un=P.redu
   const rows=[...fl.map(x=>rn('alert',esc(x.s.name),esc(x.c.name)+' · '+esc(x.w),`data-a="openStu" data-cid="${x.c.id}" data-id="${x.s.id}"`,'late')),...od.map(x=>rn('clip',esc(x.h.title)+' is overdue',esc(x.c.name)+' · '+x.m+' not submitted',`data-a="openHwG" data-cid="${x.c.id}" data-id="${x.h.id}"`,'no')),...(un?[rn('wallet','Unpaid private lessons','Pending '+money(un),'data-a="tab" data-id="pay"','late')]:[])];
   openSheet(`<h2 style="margin-top:0">Notifications</h2>`+(rows.length?rows.join(''):`<div class="card empty">You're all caught up 🎉</div>`)+`<button class="btn ghost full sm" id="nx">Close</button>`);$('#nx').onclick=closeSheet}
 function vHome(){
+ if(!S.classes.length&&!P.length)return welcomeHome();
   const now=nowMin(),wd=new Date().getDay(),hr=new Date().getHours(),greet=hr<12?'Good morning':hr<18?'Good afternoon':'Good evening',nm=UNAME(),items=dayItems(wd),sts=items.map(x=>sstate(x,now)),ni=sts.indexOf('up');
   return `<div class="hdr">${avatar(nm||'Teacher',46)}<div class="sp"><div class="mute">${DAYS[wd]} · ${fd(todayISO())}</div><h1>${greet}${nm?', '+esc(nm):''}</h1></div><div class="bell tap" data-a="notifs">${ic('bell',20)}${unread()?'<i></i>':''}</div></div>
 
@@ -534,7 +542,7 @@ ${faMode()?`<script>const labels=${JSON.stringify(labels)};${tr.toString()} ${tr
 /* ---------- student login panel: encrypted per-student page published to Firestore ---------- */
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
 const rnd=(n,al)=>[...crypto.getRandomValues(new Uint32Array(n))].map(x=>al[x%al.length]).join('');
-const PBASE=()=>lget('classmgr.pbase',location.protocol==='https:'&&location.hostname!=='localhost'?new URL('student.html',location.href).href:'https://OldGuy232-hub.github.io/myclasses-panel-test/www/student.html');
+const PBASE=()=>'https://oldguy232.github.io/mc-student-v21/www/student.html';
 const portalLink=s=>PBASE()+'#p='+encodeURIComponent(FB.projectId)+'&k='+encodeURIComponent(FB.apiKey)+'&c='+s.portal.code+'&lang='+document.documentElement.lang;
 const portalMsg=(s,c)=>'Hi '+s.name+'! Your personal panel for '+c.name+':\n'+portalLink(s)+'\nPIN: '+s.portal.pin+'\nOpen the link and enter your PIN. Please keep it private.';
 async function encPortal(text,pin){const en=new TextEncoder(),salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),km=await crypto.subtle.importKey('raw',en.encode(pin),'PBKDF2',false,['deriveKey']),key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:200000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt']);
@@ -569,7 +577,7 @@ function render(){if(!plusUnlocked)return;
   else if(nav.tab==='classes'&&nav.cid)h=nav.gid?vGrade():nav.hid?vHw():vClass();
   else h=({home:vHome,schedule:vSchedule,classes:vClasses,students:vStudents,more:vMore,pay:vPay,hwall:vHwAll,settings,fees:()=>'<h1>Class tuition</h1>'+ (S.classes.map(billing).join('')||'<div class="card empty">No classes yet</div>'),tests:()=>nav.tid?vTest():vTests()}[nav.tab]||vHome)();
   h=plusView(h);
-  const key=[nav.tab,nav.cid,nav.ctab,nav.sid,nav.gid,nav.pid,nav.hid,nav.rep,nav.tid].join('|');$('#app').innerHTML='<div class="view'+(key!==lastKey?'':' noanim')+'">'+h+'</div>';recordGroups();lastKey=key;
+  const key=[nav.tab,nav.cid,nav.ctab,nav.sid,nav.gid,nav.pid,nav.hid,nav.rep,nav.tid].join('|');$('#app').innerHTML=backMarkup()+'<div class="view'+(key!==lastKey?'':' noanim')+'">'+h+'</div>';recordGroups();lastKey=key;
   $('#nav').innerHTML=[['home','home','Home'],['schedule','cal','Schedule'],['classes','book','Classes'],['students','users','Students'],['more','grid','More'],['settings','gear','Settings']].map(([k,i,l])=>{const on=(['private','pay','hwall','fees','tests'].includes(nav.tab)?'more':nav.tab)===k;return `<button data-a="tab" data-id="${k}" class="${on?'on':''}"><b>${ic(i,22)}</b>${l}</button>`}).join('');
   translateUI($("#app"));translateUI($("#nav"));
   if(_sf){_sf=0;const i=$('[data-a=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
@@ -961,7 +969,7 @@ Saturday|شنبه`.split('\n').map(x=>x.split('|')));
 function tr(v){if(document.documentElement.lang!=='fa'||typeof v!=='string')return v;const k=v.trim();if(Object.hasOwn(labels,k))return v.replace(k,labels[k]);return v.replace(/^Updated /,'به‌روزرسانی ').replace(/^Progress · (\d+) completed/,'پیشرفت · $1 مورد انجام شده').replace(/ · Not graded/g,' · بررسی نشده').replace(/ · Overdue/g,' · مهلت گذشته').replace(/^(Good morning|Good afternoon|Good evening|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)(?=,| ·)/,x=>labels[x]).replace(/^(‹ )?(More|Classes|Students|Tests)$/,(m,a,b)=>(a?'› ':'')+labels[b]).replace(/^(\d+) students?$/,'$1 شاگرد')}
 function translateUI(root){if(!root||document.documentElement.lang!=='fa')return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){if(n.parentElement.closest('script,style,option,textarea,[dir=auto],.av'))continue;const s=tr(n.data);if(s!==n.data)n.data=s}root.querySelectorAll('[placeholder]').forEach(x=>x.placeholder=tr(x.placeholder))}
 
-plusGate();
+setupAccess();plusGate();
 </script>
 </body>
 </html>
