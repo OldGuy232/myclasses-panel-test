@@ -1,13 +1,16 @@
-name: Build Titanium APK
+name: Build Titanium Luxury APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [titanium-test]
 
 permissions:
   contents: read
 
 jobs:
   apk:
+    if: github.ref == 'refs/heads/titanium-test'
     runs-on: ubuntu-latest
 
     steps:
@@ -22,11 +25,18 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Configure Firebase
+        env:
+          PROJECT: ${{ vars.MC_PROJECT_ID }}
+          WEBKEY: ${{ vars.MC_WEB_API_KEY }}
+        run: |
+          node -e 'const {PROJECT,WEBKEY}=process.env;if(!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(PROJECT||"")||!/^AIza[\w-]{35}$/.test(WEBKEY||""))throw Error("Set MC_PROJECT_ID and MC_WEB_API_KEY");require("fs").writeFileSync("www/firebase-config.js","window.mcProject="+JSON.stringify({projectId:PROJECT,apiKey:WEBKEY})+";")'
       - run: |
           test -f www/titanium.css
           npm ci
           if [ ! -d android ]; then npx cap add android; fi
           npx cap sync android
+          python3 branding/apply.py
           cd android
           bash gradlew assembleDebug
 
