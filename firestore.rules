@@ -1,20 +1,47 @@
 rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
+  function activeTeacher(id) {
+   let t = get(/databases/$(database)/documents/teachers/$(id)).data;
+   return t.approved == true && t.get('status','approved') == 'approved';
+  }
+  function admin() {
+   return request.auth != null && signed(request.auth.uid) && request.auth.token.email_verified == true
+    && owner(request.auth.uid)
+    && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.email == request.auth.token.email
+    && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.enabled == true;
+  }
+  match /admins/{id} { allow get: if signed(id); }
   function approved(id) {
    let t = get(/databases/$(database)/documents/teachers/$(id)).data;
-   return t.approved == true && t.email == request.auth.token.email;
+   return activeTeacher(id) && t.email == request.auth.token.email;
   }
-  function verified(id) { return request.auth != null && request.auth.uid == id && request.auth.token.email_verified == true; }
-  function owner(id) { return verified(id) && approved(id); }
+  function signed(id) { return request.auth != null && request.auth.uid == id && request.auth.token.email is string && request.auth.token.firebase.sign_in_provider == 'password'; }
+  function owner(id) { return signed(id) && approved(id); }
   match /teachers/{id} {
-   allow get: if verified(id);
-   allow create: if verified(id) && request.resource.data.keys().hasOnly(['email','approved']) && request.resource.data.email == request.auth.token.email && request.resource.data.approved == false;
-   // Approval, rejection and revocation only via privileged Firebase console.
+   function pending(){
+    let d=request.resource.data;
+    return signed(id) && d.keys().hasOnly(['email','approved','status','phone','name','notificationSent','notificationAttempts'])
+     && d.notificationSent == false && d.notificationAttempts is int && d.notificationAttempts == 0
+     && d.approved == false && d.status == 'pending' && d.email == request.auth.token.email
+     && d.name is string && d.name.size() >= 2 && d.name.size() <= 80
+     && d.phone is string && d.phone.matches('09[0-9]{9}');
+   }
+   allow get: if signed(id) || admin();
+   allow list: if admin() && request.query.limit <= 100;
+   allow update: if admin() && id != request.auth.uid
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approved','status','reviewedAt','reviewedBy'])
+     && request.resource.data.reviewedBy == request.auth.uid && request.resource.data.reviewedAt == request.time
+     && request.resource.data.status in ['approved','blocked','rejected']
+     && request.resource.data.approved == (request.resource.data.status == 'approved');
+   allow create: if pending();
+   allow update: if pending() && resource.data.keys().hasOnly(['approved','email'])
+     && resource.data.approved == false && resource.data.email == request.auth.token.email;
+   // Legacy two-field applications may complete their profile once.
   }
   match /users/{uid}/{doc=**} { allow read, write: if owner(uid); }
   match /portals/{code} {
-   allow get: if code.matches('[a-z0-9]{20}') && get(/databases/$(database)/documents/teachers/$(resource.data.owner)).data.approved == true;
+   allow get: if code.matches('[a-z0-9]{20}') && activeTeacher(resource.data.owner);
    allow create: if owner(request.resource.data.owner);
    allow update: if owner(resource.data.owner) && owner(request.resource.data.owner);
    allow delete: if owner(resource.data.owner);
@@ -25,7 +52,7 @@ service cloud.firestore {
    allow get, delete: if owner(resource.data.owner);
    match /events/{event} {
     function mailbox(){ return get(/databases/$(database)/documents/boxes/$(box)).data; }
-    function active(){let b = mailbox(); return get(/databases/$(database)/documents/teachers/$(b.owner)).data.approved == true && get(/databases/$(database)/documents/portals/$(b.portal)).data.owner == b.owner;}
+    function active(){let b = mailbox(); return activeTeacher(b.owner) && get(/databases/$(database)/documents/portals/$(b.portal)).data.owner == b.owner;}
     function receipt(d){return event.matches('(r[a-z0-9]+_[a-z0-9]+|f[a-z0-9]+_[a-z0-9]+_[a-z0-9]+)') && d.keys().hasOnly(['kind']) && d.kind == 'read';}
     function work(d){return event.matches('w[a-z0-9]+_[a-z0-9]+') && d.keys().hasOnly(['kind','iv','body']) && d.kind == 'work' && d.iv is string && d.iv.size() == 16 && d.body is string && d.body.size() <= 800000;}
     allow get, list: if owner(mailbox().owner);

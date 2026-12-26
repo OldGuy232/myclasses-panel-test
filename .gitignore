@@ -1,0 +1,12 @@
+node_modules/
+android/
+*.keystore
+*.jks
+*.b64
+.env*
+functions/node_modules/
+functions/.env*
+functions/.secret*
+.firebase/
+firebase-debug*.log
+class-manager-backup*.json

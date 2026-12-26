@@ -37,6 +37,20 @@ jobs:
           if [ ! -d android ]; then npx cap add android; fi
           npx cap sync android
           python3 branding/apply.py
+      - name: Install optional persistent TEST signing key
+        env:
+          TEST_KEY: ${{ secrets.MC_TEST_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$TEST_KEY" ]; then
+            umask 077
+            mkdir -p "$HOME/.android"
+            printf %s "$TEST_KEY" | base64 -d > "$HOME/.android/debug.keystore"
+            keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
+          else
+            echo '::warning::Temporary debug signing key; upgrades may not install.'
+          fi
+      - name: Assemble test APK
+        run: |
           cd android
           bash gradlew assembleDebug
 

@@ -120,13 +120,16 @@ h1{font-size:22px;letter-spacing:-.01em}
 <body>
 <div id="app"></div>
 <nav id="nav"></nav>
-<input type="file" id="imp" accept=".json,application/json" hidden>
+
 <div id="sheet2"><div class="in" id="sin2"></div></div>
 <div id="toast"></div>
 <div id="splash"><div class="sp-in"><svg class="sp-ic" viewBox="0 0 512 512"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#151b23"/><stop offset=".5" stop-color="#414b59"/><stop offset="1" stop-color="#8491a2"/></linearGradient><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs><rect width="512" height="512" rx="115" fill="url(#g1)"/><rect x="100" y="140" width="300" height="215" rx="70" fill="#fff"/><path d="M140 330v92l88-74z" fill="#fff"/><text x="250" y="288" text-anchor="middle" font-family="system-ui,Arial,sans-serif" font-weight="900" font-size="150" fill="#253040">Aa</text><path d="M392 92l14 42 42 14-42 14-14 42-14-42-42-14 42-14z" fill="url(#g2)"/><circle cx="448" cy="262" r="11" fill="#f5a623"/></svg><div class="sp-t">My Classes</div><div class="sp-s">TEACH · TRACK · INSPIRE</div></div></div>
 <div id="sheet"><div class="in" id="sin"></div></div>
 <script src="firebase-config.js"></script>
+<script src="restore.js"></script>
 <script src="access.js"></script>
+<script src="admin.js"></script>
+<script src="delta.js"></script>
 <script src="panel.js"></script>
 <script src="features.js"></script>
 <script>
@@ -202,25 +205,15 @@ async function fbToken(){if(AUTH.id&&Date.now()<AUTH.exp)return AUTH.id;
 async function fbReq(method,path,body){const t=await fbToken();
   const r=await fetch('https://firestore.googleapis.com/v1/projects/'+FB.projectId+'/databases/(default)/documents/users/'+AUTH.uid+path,{method,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
   if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error(r.status+' '+m)}return r.json()}
-async function fbList(k){const out=[];let pt='';do{const j=await fbReq('GET','/'+k+'?pageSize=300'+(pt?'&pageToken='+encodeURIComponent(pt):''));(j.documents||[]).forEach(d=>{try{out.push(JSON.parse(d.fields.json.stringValue))}catch(e){}});pt=j.nextPageToken||''}while(pt);return out}
-const fbPut=(k,o)=>fbReq('PATCH','/'+k+'/'+o.id,{fields:{json:{stringValue:JSON.stringify(o)}}});
 async function syncNow(manual){
-  if(!fbOn()||syncing)return;syncing=true;setSync('Syncing…');
-  const before=JSON.stringify([S.classes,P]);
+  if(!fbOn()||restoreOpen)return;
+  if(syncing){scheduleSync();return}
+  if(!navigator.onLine){setSync('Offline · sync pending');return}
+  syncing=true;setSync('Syncing…');
   try{
-    for(const [k,get,set,nf] of [['classes',()=>S.classes,v=>{S.classes=v},norm],['privates',()=>P,v=>{P=v},normP],['bank',()=>Q,v=>{Q=v},x=>x]]){
-      const loc={},rem={},tm={};get().forEach(x=>loc[x.id]=x);(await fbList(k)).forEach(x=>rem[x.id]=x);T.filter(t=>t.k===k).forEach(t=>tm[t.id]=t);
-      for(const id of new Set([...Object.keys(loc),...Object.keys(rem),...Object.keys(tm)])){
-        const l=loc[id],r=rem[id],t=tm[id],lu=l?(l.u||0):0,ru=r?(r.u||0):0,tu=t?t.u:0;
-        if(t&&tu>=lu&&tu>=ru){if(!r||!r.deleted)await fbPut(k,{id,deleted:true,u:tu});delete loc[id]}
-        else if(r&&r.deleted){if(ru>=lu)delete loc[id];else await fbPut(k,l)}
-        else if(l&&(!r||lu>ru))await fbPut(k,l);
-        else if(r&&(!l||ru>lu))loc[id]=nf(r);
-      }
-      set(Object.values(loc));
-    }
-    T=[];lset('classmgr.del',T);lastSync=Date.now();lset('classmgr.last',lastSync);lsSave();lsSaveP();lsSaveQ();setSync('');
-    if(manual||JSON.stringify([S.classes,P])!==before)render();
+    const changed=await syncDelta(manual);
+    lastSync=Date.now();lset('classmgr.last',lastSync);setSync('');
+    if(manual||changed)render();
   }catch(e){setSync('Sync failed: '+(e.message==='Failed to fetch'?'no internet connection':e.message))}
   finally{syncing=false}
 }
@@ -311,10 +304,7 @@ async function saveFile(name,data){
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain'}));a.download=name;document.body.appendChild(a);a.click();a.remove();flash('Downloaded.')
   }catch(e){flash(e&&e.code==='declined'?'Cancelled.':String(e&&e.message).toLowerCase().includes('cancel')?'Cancelled.':'Could not save the file.')}
 }
-function importBackup(file){const r=new FileReader();r.onload=async()=>{try{const j=JSON.parse(r.result),cs=Array.isArray(j)?j:(j.classes||[]),ps=Array.isArray(j)?[]:(j.private||[]);if(!Array.isArray(cs)||!Array.isArray(ps))throw 0;
-  const m={};S.classes.forEach(c=>m[c.id]=c);cs.forEach(c=>{if(c&&c.id)m[c.id]=norm(c)});S.classes=Object.values(m);
-  const m2={};P.forEach(p=>m2[p.id]=p);ps.forEach(p=>{if(p&&p.id)m2[p.id]=normP(p)});P=Object.values(m2);const qs=(!Array.isArray(j)&&j.bank)||[],m3={};Q.forEach(x=>m3[x.id]=x);qs.forEach(x=>{if(x&&x.id)m3[x.id]=x});Q=Object.values(m3);lsSave();lsSaveP();lsSaveQ();render();flash('Backup restored.');
-  for(const c of cs)if(c&&c.id)await save(c);for(const p of ps)if(p&&p.id)await saveP(p);for(const x of qs)if(x&&x.id)await saveQ(x)}catch(e){flash('That file is not a valid backup.')}};r.readAsText(file)}
+
 function flash(m){saveState=m;const el=$('#st');if(el)el.textContent=m}
 const csvCell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
 function exportCSV(){const c=cls();const head=['Rank','Student','Attendance %','Present','Late','Absent',...c.grades.map(g=>g.title+' (/'+g.max+')'),'Final %','Grade','Homework %','Activity avg',...c.comps.map(p=>p.name+' (/'+p.max+')'),'Course total'];
@@ -593,7 +583,7 @@ document.addEventListener('click',e=>{
   if(a==='tab')go({tab:el.dataset.id,cid:null,sid:null,gid:null,rep:false,pid:null,hid:null,tid:null,ctab:'att',q:''});
   else if(a==='addClass')addClass();
   else if(a==='backup')exportAll();
-  else if(a==='restore')$('#imp').click();
+  else if(a==='restore')openRestore();
   else if(a==='cloud')openCloud();
   else if(a==='portal')openPortal(c,s);
   else if(a==='pubAll')pubAll(c);
@@ -692,7 +682,7 @@ document.addEventListener('change',e=>{
   else if(a==='cscore'){const p=c.comps.find(x=>x.id===nav.comp)||c.comps[0],m=c.cs[p.id]=c.cs[p.id]||{},v=el.value.trim(),sid=el.dataset.sid;if(v==='')delete m[sid];else if(!isNaN(v)){m[sid]=Math.min(+v,p.max);el.value=m[sid]}else el.value=m[sid]??'';save(c)}
   else if(a==='comment'){stu(c,nav.sid).comment=el.value.trim();save(c)}
 });
-$('#imp').addEventListener('change',e=>{const f=e.target.files[0];if(f)importBackup(f);e.target.value=''});
+
 setTimeout(()=>{const s=$('#splash');if(s){s.classList.add('hide');setTimeout(()=>s.remove(),600)}},1500);
 const faMode=()=>document.documentElement.lang==='fa';
 function language(code){document.documentElement.lang=code;document.documentElement.dir=code==='fa'?'rtl':'ltr'}
@@ -707,7 +697,7 @@ function editPayment(key,amount){const [cid,sid]=key.split('|'),c=S.classes.find
  form(s?'Update payment':'Class tuition',[plusField('n',s?'Total paid so far':'Amount per student','number',String(s?feePaid(s):c.tuition??''))],v=>{const n=Number(v.n);if(!v.n||!Number.isSafeInteger(n)||n<0||(!s&&!n)){toast('Invalid amount');return false}
  if(s){const prev=feePaid(s);s.paidTotal=n;(s.paymentChanges??=[]).push({d:todayISO(),prev,n})}else c.tuition=n;
  save(c);render();if(c.students.some(x=>x.portal&&(!s||x===s)))plusSend(c,s);else toast('Saved')})}
-function settings(){return `<h1>Settings</h1><section class="card"><div class="row"><b class="sp">Language</b><div class="seg"><button data-lang="fa" class="${faMode()?'on':''}">فارسی</button><button data-lang="en" class="${!faMode()?'on':''}">English</button></div></div></section>`+settingsBody()+`<h2>Security</h2><div class="card">${plusBtn('lock','Lock / roles')}<div class="mute">Locking turns off automatic access.</div></div>`}
+function settings(){return `<h1>Settings</h1>${adminButton()}<section class="card"><div class="row"><b class="sp">Language</b><div class="seg"><button data-lang="fa" class="${faMode()?'on':''}">فارسی</button><button data-lang="en" class="${!faMode()?'on':''}">English</button></div></div></section>`+settingsBody()+`<h2>Security</h2><div class="card">${plusBtn('lock','Lock / roles')}<div class="mute">Locking turns off automatic access.</div></div>`}
 document.addEventListener('click',e=>{const l=e.target.closest('[data-lang]')?.dataset.lang;if(l){language(l);lset('mc.locale',l);render()}});
 function deleteCourse(c){const active=c.students.filter(s=>s.portal);if(active.length&&!fbOn())return toast('Connect cloud before deleting active panels');confirmBox(c.name+' · '+(faMode()?'کلاس، سوابق و دسترسی پنل شاگردان حذف شود؟':'Permanently remove class, records and active student links?'),async()=>{if(c.removing)return;Object.defineProperty(c,'removing',{value:true,configurable:true});try{await plusJobs;for(const s of active)await unpublishPortal(c,s);S.classes=S.classes.filter(x=>x.id!==c.id);await removeDoc(c.id);stack=[];Object.assign(nav,{tab:'classes',cid:null,sid:null,hid:null,gid:null,ctab:'att'});render();toast('Class deleted')}catch{toast('Panel removal failed. Class kept.')}finally{delete c.removing}})}
 function recordGroups(){const root=$('.view');if(!root?.querySelector('[data-a="editStu"]'))return;
